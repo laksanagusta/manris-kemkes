@@ -2,7 +2,8 @@ export type RiskMonitoringStatusFilter = "all" | "monitored" | "not_monitored";
 export type RiskRegisterStatusFilter =
   | "all"
   | "draft"
-  | "final";
+  | "final"
+  | "my_approvals";
 export type RiskRegisterLifecycleFilter = "active" | "archived" | "all";
 export type RiskRegisterProfileFilter = "active" | "history" | "all";
 export type RiskRegisterCategoryFilter =
@@ -52,7 +53,8 @@ function getRiskRegisterStatusFilter(
 ): RiskRegisterStatusFilter {
   if (
     value === "draft" ||
-    value === "final"
+    value === "final" ||
+    value === "my_approvals"
   ) {
     return value;
   }

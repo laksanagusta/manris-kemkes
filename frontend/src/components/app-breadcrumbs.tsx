@@ -195,7 +195,7 @@ export function AppBreadcrumbs({ back }: { back?: ReactNode }) {
                   {item.href && !isLast ? (
                     <BreadcrumbLinkItem item={item} />
                   ) : (
-                    <BreadcrumbPage className="truncate font-semibold text-foreground">
+                    <BreadcrumbPage className="truncate text-[15px] font-semibold text-foreground">
                       {item.label}
                     </BreadcrumbPage>
                   )}

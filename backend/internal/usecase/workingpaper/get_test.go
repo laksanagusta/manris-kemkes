@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/manris/backend/internal/domain/repository"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func (r *stubGetWorkingPaperRepo) GetByID(context.Context, uuid.UUID) (*entity.W
 	return r.wp, nil
 }
 
-func (r *stubGetWorkingPaperRepo) List(context.Context, []uuid.UUID, string, string, string, string, int, int) ([]*entity.WorkingPaper, int, error) {
+func (r *stubGetWorkingPaperRepo) List(context.Context, repository.WorkingPaperListFilter) ([]*entity.WorkingPaper, int, error) {
 	return nil, 0, nil
 }
 
@@ -45,14 +46,6 @@ func (r *stubGetWorkingPaperRepo) GetSignatoriesByWorkingPaperID(context.Context
 
 func (r *stubGetWorkingPaperRepo) UpdateSignatory(context.Context, *entity.WorkingPaperSignatory) error {
 	return nil
-}
-
-func (r *stubGetWorkingPaperRepo) GetPendingSigningByUserID(context.Context, uuid.UUID, []uuid.UUID) ([]*entity.WorkingPaper, error) {
-	return nil, nil
-}
-
-func (r *stubGetWorkingPaperRepo) CountPendingSigningByUserID(context.Context, uuid.UUID) (int, error) {
-	return 0, nil
 }
 
 func (r *stubGetWorkingPaperRepo) HasBlockingDocumentLink(context.Context, uuid.UUID) (bool, error) {
@@ -225,7 +218,7 @@ func (r *atomicSignWorkingPaperRepo) GetByID(context.Context, uuid.UUID) (*entit
 	return nil, nil
 }
 
-func (r *atomicSignWorkingPaperRepo) List(context.Context, []uuid.UUID, string, string, string, string, int, int) ([]*entity.WorkingPaper, int, error) {
+func (r *atomicSignWorkingPaperRepo) List(context.Context, repository.WorkingPaperListFilter) ([]*entity.WorkingPaper, int, error) {
 	return nil, 0, nil
 }
 
@@ -250,14 +243,6 @@ func (r *atomicSignWorkingPaperRepo) GetSignatoriesByWorkingPaperID(context.Cont
 func (r *atomicSignWorkingPaperRepo) UpdateSignatory(context.Context, *entity.WorkingPaperSignatory) error {
 	r.nonAtomicCalls++
 	return errors.New("non-atomic signatory update path should not be used")
-}
-
-func (r *atomicSignWorkingPaperRepo) GetPendingSigningByUserID(context.Context, uuid.UUID, []uuid.UUID) ([]*entity.WorkingPaper, error) {
-	return nil, nil
-}
-
-func (r *atomicSignWorkingPaperRepo) CountPendingSigningByUserID(context.Context, uuid.UUID) (int, error) {
-	return 0, nil
 }
 
 func (r *atomicSignWorkingPaperRepo) HasBlockingDocumentLink(context.Context, uuid.UUID) (bool, error) {

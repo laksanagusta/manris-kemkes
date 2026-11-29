@@ -19,7 +19,7 @@ import { AnnualProfileExample } from "./annual-profile-example";
 const initial: AnnualProfileListVersion[] = [
   {
     id: "example-child-2026-v1",
-    code: "PRT-2026-0003",
+    code: "PR-0003",
     year: 2026,
     version: 1,
     finalizedAt: null,
@@ -30,7 +30,7 @@ const initial: AnnualProfileListVersion[] = [
   },
   {
     id: "example-2026-v2",
-    code: "PRT-2026-0002",
+    code: "PR-0002",
     year: 2026,
     version: 2,
     finalizedAt: null,
@@ -39,7 +39,7 @@ const initial: AnnualProfileListVersion[] = [
   },
   {
     id: "example-2026-v1",
-    code: "PRT-2026-0002",
+    code: "PR-0002",
     year: 2026,
     version: 1,
     finalizedAt: "2026-06-30T00:00:00Z",
@@ -48,7 +48,7 @@ const initial: AnnualProfileListVersion[] = [
   },
   {
     id: "example-2025-v1",
-    code: "PRT-2025-0001",
+    code: "PR-0001",
     year: 2025,
     version: 1,
     finalizedAt: "2025-12-01T00:00:00Z",
@@ -59,7 +59,7 @@ const initial: AnnualProfileListVersion[] = [
 const register: AnnualPickupRisk[] = [
   {
     id: "sample-1",
-    code: "R-014",
+    code: "MR-0014",
     title: "Keterlambatan validasi data",
     period: "2026-Q1",
     assessmentDate: "2026-03-12",
@@ -70,7 +70,7 @@ const register: AnnualPickupRisk[] = [
   },
   {
     id: "sample-2",
-    code: "R-021",
+    code: "MR-0021",
     title: "Ketergantungan pada satu petugas",
     period: "2026-Q3",
     assessmentDate: "2026-08-20",
@@ -82,7 +82,7 @@ const register: AnnualPickupRisk[] = [
 ];
 const inactive: AnnualPickupRisk = {
   id: null,
-  code: "R-009",
+  code: "MR-0009",
   title: "Kendala pada sistem lama",
   period: "",
   assessmentDate: null,
@@ -215,7 +215,7 @@ export function AnnualProfileCollectionExample() {
             create={async (year, _source, ids, ruleId) => {
               const version = {
                 id: `example-${year}-v1`,
-                code: `PRT-${year}-0004`,
+                code: `PR-0004`,
                 year,
                 version: 1,
                 finalizedAt: null,

@@ -1449,6 +1449,10 @@ body[data-scroll-locked] [data-component="monitoring-baseline-floating"] {
   from { opacity: 0; transform: scale(var(--modal-scale)); }
   to { opacity: 1; transform: scale(1); }
 }
+@keyframes app-motion-dialog-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes app-motion-dialog-out {
   from { opacity: 1; transform: scale(1); }
   to { opacity: 0; transform: scale(var(--modal-scale-close)); }
@@ -1656,6 +1660,9 @@ body[data-scroll-locked] [data-component="monitoring-baseline-floating"] {
 :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-state="open"] {
   animation: app-motion-dialog-in var(--modal-open-dur) var(--modal-ease) both;
 }
+[data-slot="dialog-content"][data-dialog-enter="fade"][data-state="open"] {
+  animation-name: app-motion-dialog-fade-in;
+}
 :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-state="closed"] {
   animation: app-motion-dialog-out var(--modal-close-dur) var(--modal-ease) both;
 }
@@ -1701,6 +1708,7 @@ body[data-scroll-locked] [data-component="monitoring-baseline-floating"] {
 :is([data-slot="sheet-content"], [data-slot="sidebar"][data-mobile="true"])[data-state="closed"] { animation: app-motion-sheet-out var(--panel-close-dur) var(--panel-ease) both; }
 [data-slot="drawer-content"] { transition-timing-function: var(--panel-ease); }
 [data-slot="dialog-content"][data-dynamic-height="true"] { transition: height var(--resize-dur) var(--resize-ease); }
+[data-slot="dialog-content"][data-dynamic-height="false"] { transition-property: none; }
 [data-slot="drawer-content"][data-dynamic-height="true"] { transition-property: transform, height; transition-timing-function: var(--panel-ease), var(--resize-ease); }
 @keyframes app-motion-collapse-open {
   from { height: 0; opacity: 0; }

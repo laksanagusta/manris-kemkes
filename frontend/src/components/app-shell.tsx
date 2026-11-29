@@ -12,9 +12,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api } from "@/lib/api";
-import { useAuth } from "@/contexts/auth-context";
+import { useLayoutEffect, useRef, useState } from "react";
 import { HeaderTabPortalTargetProvider, useHeaderActions, useHeaderBack } from "@/lib/header-actions-context";
 import { SimulatedTimeNotice } from "@/components/shared/design-system/domain/simulated-time-notice";
 import { simulatedBusinessTime } from "@/lib/business-clock";
@@ -23,11 +21,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const bodyRef = useRef<HTMLDivElement>(null);
   const [riskDetailTabsTarget, setRiskDetailTabsTarget] = useState<HTMLElement | null>(null);
-  const { hasFullSession, token } = useAuth();
   const headerActions = useHeaderActions();
   const headerBack = useHeaderBack();
   const showBreadcrumbOnMobile = Boolean(headerActions || headerBack || pathname === "/risk/register/new");
-  const [inboxCount, setInboxCount] = useState(0);
   const simulatedTime = simulatedBusinessTime();
 
   useLayoutEffect(() => {
@@ -36,41 +32,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [pathname]);
 
-  useEffect(() => {
-    if (!token || !hasFullSession) {
-      return;
-    }
-
-    let cancelled = false;
-
-    Promise.all([
-      api
-        .get<{ Count: number }>("/approvals/pending-count", token)
-        .catch(() => ({ Count: 0 })),
-      api
-        .get<{ count: number }>("/working-papers/pending-count", token)
-        .catch(() => ({ count: 0 })),
-    ]).then(([approvals, wp]) => {
-      if (!cancelled) {
-        setInboxCount((approvals.Count ?? 0) + (wp.count ?? 0));
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [hasFullSession, token]);
-
   return (
     <SettingsProvider>
       <HeaderTabPortalTargetProvider target={riskDetailTabsTarget}>
         <TooltipProvider delayDuration={200}>
           <SidebarProvider>
             <div data-app-shell="" className="relative flex h-dvh w-full overflow-hidden bg-(--app-shell-canvas) [--sidebar-width:var(--app-sidebar-width)]">
-              <AppSidebar inboxBadge={hasFullSession ? inboxCount : 0} />
+              <AppSidebar />
               <div data-app-shell-pane="" className="flex min-w-0 flex-1 flex-col md:p-2">
                 <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-workspace text-pretty [--workspace-gutter:--spacing(4)] md:rounded-(--surface-radius) md:shadow-(--surface-shadow-low) md:[--workspace-gutter:--spacing(5)]">
-                  <div className={`min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-border px-(--workspace-gutter) py-2 ${showBreadcrumbOnMobile || simulatedTime ? "flex" : "hidden md:flex"}`}>
+                  <div className={`min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border px-(--workspace-gutter) py-1 ${showBreadcrumbOnMobile || simulatedTime ? "flex" : "hidden md:flex"}`}>
                     <div className={showBreadcrumbOnMobile ? "min-w-0" : "hidden min-w-0 md:block"}>
                       <AppBreadcrumbs back={headerBack} />
                     </div>

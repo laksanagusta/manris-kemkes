@@ -29,7 +29,6 @@ import { api } from "@/lib/api";
 import type { Risk } from "@/types/risk";
 import { RiskExportButton } from "@/components/shared/design-system/actions/risk-export-button";
 import {
-  archiveRisk,
   listRiskRegister,
   restoreRisk,
   type RiskRegisterCategoryFilter,
@@ -41,7 +40,7 @@ import {
 import { startMonitoring } from "@/lib/api/risk-monitoring";
 import { ProfilePeriodPicker, type ProfilePeriodSelection } from "@/components/upr/profile-period-picker";
 import { useAuth } from "@/contexts/auth-context";
-import { isReadOnlyForOrg } from "@/lib/auth-helpers";
+import { canWriteInOrg, isReadOnlyForOrg } from "@/lib/auth-helpers";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { getStatusBadgeClassName, toBadgeVariant, type StatusTone } from "@/lib/badge-variant";
@@ -54,6 +53,7 @@ import {
   RiskTableScore,
   CollectionPageHeader,
   CollectionSearchField,
+  CollectionSelectionBar,
   CollectionToolbar,
   DestructiveButton,
   EmptyStateIllustration,
@@ -61,8 +61,7 @@ import {
   PageStack,
   useCollectionColumns,
 } from "@/components/shared/design-system";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -79,14 +78,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -130,7 +121,7 @@ import {
 } from "@/components/shared/icons";
 
 
-import { readMotionDuration } from "@/lib/motion-timing";
+import { RiskLifecycleDialog, type RiskLifecycleSelection } from "./_components/risk-lifecycle-dialog";
 
 const registerStatusTone: Record<string, StatusTone> = {
   draft: "neutral",
@@ -144,6 +135,8 @@ const statusLabel: Record<string, string> = {
   final: "Final",
   finalized: "Final",
 };
+
+const selectionWidth = 40;
 
 function getRiskRegisterPeriodOptions(selectedCycle: string) {
   return getAssessmentCycleFilterOptions(businessNow(), selectedCycle);
@@ -223,6 +216,7 @@ function RiskRegisterFilterToolbar({
             { value: "all", label: "Semua Status" },
             { value: "draft", label: "Draf Risiko" },
             { value: "final", label: "Final" },
+            { value: "my_approvals", label: "Persetujuan saya" },
           ],
         },
         {
@@ -379,9 +373,10 @@ export default function RiskRegisterPage() {
   const [isPending, startTransition] = useTransition();
   const isApplyingSearchParamsRef = useRef(false);
   const [risks, setRisks] = useState<RiskListItem[]>([]);
-  const [actionRisk, setActionRisk] = useState<RiskListItem | null>(null);
-  const [archiveReasonInvalid, setArchiveReasonInvalid] = useState(false);
-  const archiveReasonRef = useRef<HTMLInputElement>(null);
+  const [selectedRiskIds, setSelectedRiskIds] = useState<string[]>([]);
+  const selectAllRisksRef = useRef<HTMLButtonElement>(null);
+  const [lifecycleSelection, setLifecycleSelection] = useState<RiskLifecycleSelection | null>(null);
+  const [registerReload, setRegisterReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState(
@@ -453,8 +448,6 @@ export default function RiskRegisterPage() {
     setMonitoringSelection(selection);
     if (selection?.observedAt) setObservedAt(selection.observedAt);
   }, []);
-  const [riskToArchive, setRiskToArchive] = useState<RiskListItem | null>(null);
-  const [archiveReason, setArchiveReason] = useState("");
 
   const handleRegisterSearchChange = (value: string) => {
     setSearch(value);
@@ -482,8 +475,6 @@ export default function RiskRegisterPage() {
     setPage(1);
   };
   const [riskToRestore, setRiskToRestore] = useState<RiskListItem | null>(null);
-  const [riskToDeleteDraft, setRiskToDeleteDraft] =
-    useState<RiskListItem | null>(null);
   const [sortBy, setSortBy] = useState<string>(
     () =>
       parseRiskRegisterQueryState(new URLSearchParams(searchParams.toString()))
@@ -543,8 +534,10 @@ export default function RiskRegisterPage() {
 
     if(request!==registerRequest.current)return;
     setRisks(allRisksResponse.data ?? []);
+    setSelectedRiskIds([]);
     setRegisterTotal(allRisksResponse.total ?? 0);
-    setPage(allRisksResponse.page ?? page);
+    const lastPage = Math.max(1, Math.ceil((allRisksResponse.total ?? 0) / limit));
+    setPage(Math.min(allRisksResponse.page ?? page, lastPage));
     setLimit(allRisksResponse.limit ?? limit);
 
   }, [
@@ -563,7 +556,7 @@ export default function RiskRegisterPage() {
     limit,
   ]);
 
-  const handleExport = async () => {
+  const handleExport = async (selection: RiskListItem[]) => {
     if (!token || exportInProgressRef.current) return;
     exportInProgressRef.current = true;
     setExporting(true);
@@ -584,7 +577,9 @@ export default function RiskRegisterPage() {
     };
     try {
       const { collectRiskExportItems, toRiskProfileExportRow } = await import("@/lib/risk-profile-export");
-      const items = await collectRiskExportItems((page) => listRiskRegister(token, { ...filters, page }));
+      const items = selection.length
+        ? selection
+        : await collectRiskExportItems((page) => listRiskRegister(token, { ...filters, page }));
       if (!items.length) {
         toast.info("Tidak ada risiko yang sesuai filter untuk diekspor.");
         return;
@@ -748,6 +743,7 @@ export default function RiskRegisterPage() {
     return()=>{active=false;requestState.current++;};
   }, [
     refreshRegisterData,
+    registerReload,
     token,
     lifecycleFilter,
     statusFilter,
@@ -762,55 +758,6 @@ export default function RiskRegisterPage() {
     sortOrder,
   ]);
 
-
-  useEffect(() => {
-    if (riskToArchive) return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const closeMs = readMotionDuration(document.documentElement, "--modal-close-dur", 150);
-    const timer = window.setTimeout(() => {
-      setArchiveReason("");
-      setArchiveReasonInvalid(false);
-    }, reduced ? 0 : closeMs);
-    return () => window.clearTimeout(timer);
-  }, [riskToArchive]);
-
-  const handleArchiveRisk = async () => {
-    if (!token || !riskToArchive) {
-      toast.error("Sesi login tidak ditemukan.");
-      return;
-    }
-    if (!archiveReason.trim()) {
-      setArchiveReasonInvalid(true);
-      const input = archiveReasonRef.current;
-      if (input) {
-        input.classList.remove("is-shaking");
-        void input.offsetWidth;
-        input.classList.add("is-shaking");
-        input.focus();
-      }
-      return;
-    }
-
-    const current = riskToArchive;
-    setRiskToArchive(null);
-
-    toast.promise(
-      (async () => {
-        await archiveRisk(token, current.id, {
-          reason: archiveReason.trim(),
-        });
-        await refreshRegisterData(token);
-      })(),
-      {
-        loading: "Mengarsipkan risiko...",
-        success: "Risiko berhasil diarsipkan.",
-        error: (err) =>
-          err instanceof Error
-            ? err.message
-            : "Risiko belum berhasil diarsipkan.",
-      },
-    );
-  };
 
   const handleRestoreRisk = async (risk: RiskListItem) => {
     if (!token) {
@@ -830,31 +777,6 @@ export default function RiskRegisterPage() {
           err instanceof Error
             ? err.message
             : "Risiko belum berhasil dipulihkan.",
-      },
-    );
-  };
-
-  const handleDeleteDraft = async () => {
-    if (!token || !riskToDeleteDraft) {
-      toast.error("Sesi login tidak ditemukan.");
-      return;
-    }
-
-    const current = riskToDeleteDraft;
-    setRiskToDeleteDraft(null);
-
-    toast.promise(
-      (async () => {
-        await api.delete(`/risks/${current.id}`, undefined, token);
-        await refreshRegisterData(token);
-      })(),
-      {
-        loading: "Menghapus draft...",
-        success: "Draft berhasil dihapus.",
-        error: (err) =>
-          err instanceof Error
-            ? err.message
-            : "Draft belum berhasil dihapus.",
       },
     );
   };
@@ -933,17 +855,25 @@ export default function RiskRegisterPage() {
     categoryFilter !== "all" ||
     Boolean(assessmentCycleFilter.trim()) ||
     Boolean(createdAtFilter.trim());
+  const showSelection = !error && risks.length > 0;
+  const selectedRisks = risks.filter(({ id }) => selectedRiskIds.includes(id));
+  const allRisksSelected = showSelection && selectedRisks.length === risks.length;
+  const canDeleteDraft = (risk: RiskListItem) =>
+    risk.status === "draft" && canWriteInOrg(user, risk.organizationId ?? "");
+  const canArchiveRisk = (risk: RiskListItem) =>
+    (user?.role === "unit" || user?.role === "superadmin" || user?.role === "super_admin" || user?.role === "admin") &&
+    risk.status === "final" && risk.isCurrent && !risk.archivedAt &&
+    canWriteInOrg(user, risk.organizationId ?? "");
+  const selectedDrafts = selectedRisks.filter(canDeleteDraft);
+  const selectedForArchive = selectedRisks.filter(canArchiveRisk);
+  const selectionDisabled = loading || isPending || lifecycleSelection !== null ||
+    search !== deferredSearch || assessmentCycleFilter !== deferredAssessmentCycleFilter;
   const renderRiskActions = (risk: RiskListItem) => {
     const isReadOnly = isReadOnlyForOrg(
       user,
       risk.organizationId || "",
     );
-    const canArchive =
-      lifecycleFilter !== "archived" &&
-      risk.status === "final" &&
-      risk.isCurrent &&
-      !risk.archivedAt &&
-      !isReadOnly;
+    const canArchive = canArchiveRisk(risk);
     const canRestore = !!risk.archivedAt && !isReadOnly;
     const canReassess =
       risk.status === "final" &&
@@ -962,17 +892,17 @@ export default function RiskRegisterPage() {
         }
         onArchive={
           canArchive
-            ? () => { setArchiveReason(""); setArchiveReasonInvalid(false); setActionRisk(risk); setRiskToArchive(risk); }
+            ? () => setLifecycleSelection({ kind: "archive", risks: [risk] })
             : undefined
         }
         onRestore={
           canRestore
-            ? () => { setActionRisk(risk); setRiskToRestore(risk); }
+            ? () => setRiskToRestore(risk)
             : undefined
         }
         onDeleteDraft={
-          risk.status === "draft"
-            ? () => { setActionRisk(risk); setRiskToDeleteDraft(risk); }
+          canDeleteDraft(risk)
+            ? () => setLifecycleSelection({ kind: "delete", risks: [risk] })
             : undefined
         }
       />
@@ -1034,8 +964,8 @@ export default function RiskRegisterPage() {
               <RiskExportButton
                 showIcon={false}
                 loading={exporting}
-                disabled={loading || !!error || registerTotal === 0 || isPending || search !== deferredSearch || assessmentCycleFilter !== deferredAssessmentCycleFilter}
-                onClick={() => void handleExport()}
+                disabled={selectionDisabled || !!error || registerTotal === 0}
+                onClick={() => void handleExport([])}
               />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -1061,8 +991,9 @@ export default function RiskRegisterPage() {
           }
         />
         <CollectionTableCard sorting={tableSorting} stickyActions>
-            <Table className={`table-fixed ${riskTableStyles.table}`} style={{ minWidth: tableMinWidth }}>
+            <Table className={`table-fixed ${riskTableStyles.table}`} style={{ minWidth: tableMinWidth + (showSelection ? selectionWidth : 0) }}>
               <colgroup>
+                {showSelection && <col style={{ width: selectionWidth }} />}
                 {visibleColumns.map((column) => (
                   <col key={column.id} style={column.id === "risk" ? undefined : { width: column.width }} />
                 ))}
@@ -1070,6 +1001,22 @@ export default function RiskRegisterPage() {
               </colgroup>
               <CollectionTableHeader>
                 <CollectionTableHeaderRow>
+                  {showSelection && (
+                    <CollectionTableHead className="px-0 text-center">
+                      <div>
+                        <Checkbox
+                          ref={selectAllRisksRef}
+                          aria-label="Pilih semua risiko di halaman ini"
+                          className={riskTableStyles.selectRisks}
+                          checked={allRisksSelected ? true : selectedRisks.length > 0 ? "indeterminate" : false}
+                          disabled={selectionDisabled}
+                          onCheckedChange={(checked) =>
+                            setSelectedRiskIds(checked ? risks.map(({ id }) => id) : [])
+                          }
+                        />
+                      </div>
+                    </CollectionTableHead>
+                  )}
                   {visibleColumns.map((column) => column.id === "created" ? (
                     <CreatedAtHead key={column.id} />
                   ) : (
@@ -1152,8 +1099,23 @@ export default function RiskRegisterPage() {
                         <CreatedAtCell record={risk} />
                       ),
                     };
+                    const selected = selectedRiskIds.includes(risk.id);
                     return (
-                      <TableRow key={risk.id}>
+                      <TableRow key={risk.id} data-state={selected ? "selected" : undefined}>
+                        {showSelection && (
+                          <TableCell className="px-0 text-center">
+                            <div className="flex justify-center">
+                              <Checkbox
+                                aria-label={`Pilih risiko ${risk.title || risk.code || "tanpa judul"}`}
+                                checked={selected}
+                                disabled={selectionDisabled}
+                                onCheckedChange={(checked) => setSelectedRiskIds((current) =>
+                                  checked ? [...current, risk.id] : current.filter((id) => id !== risk.id),
+                                )}
+                              />
+                            </div>
+                          </TableCell>
+                        )}
                         {visibleColumns.map(({ id }) => (
                           <Fragment key={id}>{cells[id]}</Fragment>
                         ))}
@@ -1171,6 +1133,43 @@ export default function RiskRegisterPage() {
           {pagination}
         </CollectionTableCard>
       </div>
+
+      <CollectionSelectionBar
+        count={showSelection ? selectedRisks.length : 0}
+        disabled={selectionDisabled}
+        onClear={() => {
+          setSelectedRiskIds([]);
+          selectAllRisksRef.current?.focus();
+        }}
+      >
+        {selectedDrafts.length > 0 && (
+          <DestructiveButton
+            size="sm"
+            disabled={selectionDisabled}
+            onClick={() => setLifecycleSelection({ kind: "delete", risks: selectedDrafts })}
+          >
+            Hapus draf ({selectedDrafts.length})
+          </DestructiveButton>
+        )}
+        {selectedForArchive.length > 0 && (
+          <DestructiveButton
+            size="sm"
+            disabled={selectionDisabled}
+            onClick={() => setLifecycleSelection({ kind: "archive", risks: selectedForArchive })}
+          >
+            Arsipkan ({selectedForArchive.length})
+          </DestructiveButton>
+        )}
+        <RiskExportButton
+          variant="default"
+          size="sm"
+          showIcon={false}
+          loading={exporting}
+          selectedCount={selectedRisks.length}
+          disabled={selectionDisabled}
+          onClick={() => void handleExport(selectedRisks)}
+        />
+      </CollectionSelectionBar>
 
       <AlertDialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
         <AlertDialogContent className="register-motion-dialog max-w-lg no-scrollbar">
@@ -1237,107 +1236,20 @@ export default function RiskRegisterPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog
-        open={!!riskToArchive}
-        onOpenChange={(open) => {
-          if (!open) {
-            setRiskToArchive(null);
-          }
-        }}
-      >
-        <DialogContent className="register-motion-dialog max-w-lg no-scrollbar" showCloseButton={false}>
-          <div className="flex min-h-0 flex-col gap-5">
-            <DialogHeader>
-              <DialogTitle>Arsipkan Risiko?</DialogTitle>
-              <DialogDescription>Periksa risiko dan isi alasan pengarsipan.</DialogDescription>
-            </DialogHeader>
-            <ConfirmationConsequences>
-              Risiko akan dipindahkan ke arsip dan tidak lagi tampil di daftar aktif. Data tetap tersimpan dan dapat dipulihkan melalui tindakan Pulihkan.
-            </ConfirmationConsequences>
-            <div className="space-y-5">
-              <div className="space-y-1">
-                <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
-                  Risiko
-                </p>
-                <p className="text-sm font-medium text-foreground">
-                  {(riskToArchive ?? actionRisk)?.title || "Tanpa judul"}
-                </p>
-                <p className="font-mono text-xs text-tertiary-foreground">
-                  {(riskToArchive ?? actionRisk)?.code || (riskToArchive ?? actionRisk)?.id}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label className="text-sm" htmlFor="archive-reason">
-                  Alasan utama arsip
-                  <span aria-hidden="true" className="ml-0.5 text-destructive">
-                    *
-                  </span>
-                </Label>
-                <Input
-                  data-motion-validation="manual"
-                  id="archive-reason"
-                  ref={archiveReasonRef}
-                  aria-invalid={archiveReasonInvalid || undefined}
-                  aria-describedby={archiveReasonInvalid ? "archive-reason-error" : undefined}
-                  onAnimationEnd={() => archiveReasonRef.current?.classList.remove("is-shaking")}
-                  value={archiveReason}
-                  onChange={(event) => { setArchiveReason(event.target.value); setArchiveReasonInvalid(false); archiveReasonRef.current?.classList.remove("is-shaking"); }}
-                  placeholder="Masukkan alasan pengarsipan"
-                  className="t-input"
-                  required
-                />
-                {archiveReasonInvalid && <p id="archive-reason-error" role="alert" className="text-sm text-destructive">Alasan arsip wajib diisi.</p>}
-              </div>
-            </div>
-            <DialogFooter>
-              <CollectionDialogCancel onClick={() => setRiskToArchive(null)}>
-                Batal
-              </CollectionDialogCancel>
-              <AccentButton
-                icon={<Archive className="size-3.5" />}
-                onClick={handleArchiveRisk}
-              >
-                Arsipkan
-              </AccentButton>
-            </DialogFooter>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={!!riskToDeleteDraft}
-        onOpenChange={(open) => !open && setRiskToDeleteDraft(null)}
-      >
-        <DialogContent className="register-motion-dialog">
-          <DialogHeader>
-            <DialogTitle>Hapus Draft Risiko?</DialogTitle>
-            <DialogDescription>Periksa draf risiko yang akan dihapus.</DialogDescription>
-          </DialogHeader>
-          <ConfirmationConsequences>
-            Draf risiko beserta isinya akan dihapus permanen dan tidak dapat dipulihkan.
-          </ConfirmationConsequences>
-          <div className="space-y-0.5 py-1 text-sm">
-            <p className="font-medium">
-              {(riskToDeleteDraft ?? actionRisk)?.title || "Tanpa judul"}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {(riskToDeleteDraft ?? actionRisk)?.code || (riskToDeleteDraft ?? actionRisk)?.id}
-            </p>
-          </div>
-          <DialogFooter>
-            <CollectionDialogCancel
-              onClick={() => setRiskToDeleteDraft(null)}
-            >
-              Batal
-            </CollectionDialogCancel>
-            <DestructiveButton
-              onClick={handleDeleteDraft}
-            >
-              Hapus
-            </DestructiveButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {lifecycleSelection && token && (
+        <RiskLifecycleDialog
+          selection={lifecycleSelection}
+          token={token}
+          onClose={() => setLifecycleSelection(null)}
+          onCommitted={(message) => {
+            toast.success(message);
+            setLifecycleSelection(null);
+            setSelectedRiskIds([]);
+            setLoading(true);
+            setRegisterReload((current) => current + 1);
+          }}
+        />
+      )}
 
       <AlertDialog
         open={!!riskToRestore}
@@ -1354,10 +1266,10 @@ export default function RiskRegisterPage() {
           </ConfirmationConsequences>
           <div className="rounded-lg ring-1 ring-inset ring-border bg-muted px-3 py-2 text-sm">
             <p className="font-medium">
-              {(riskToRestore ?? actionRisk)?.title || "Tanpa judul"}
+              {riskToRestore?.title || "Tanpa judul"}
             </p>
             <p className="text-xs text-muted-foreground">
-              {(riskToRestore ?? actionRisk)?.code || (riskToRestore ?? actionRisk)?.id}
+              {riskToRestore?.code || riskToRestore?.id}
             </p>
           </div>
           <AlertDialogFooter>

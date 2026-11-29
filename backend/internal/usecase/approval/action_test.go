@@ -49,9 +49,7 @@ func (r *fakeApprovalRepo) AddHistory(_ context.Context, hist *entity.ApprovalHi
 func (r *fakeApprovalRepo) GetHistory(context.Context, uuid.UUID) ([]*entity.ApprovalHistory, error) {
 	return nil, errors.New("not implemented")
 }
-func (r *fakeApprovalRepo) GetPendingCount(context.Context, string, *uuid.UUID, []uuid.UUID) (int, error) {
-	return 0, errors.New("not implemented")
-}
+
 func (r *fakeApprovalRepo) CreateSteps(context.Context, uuid.UUID, []entity.ApprovalStep) error {
 	return errors.New("not implemented")
 }

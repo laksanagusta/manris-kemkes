@@ -15,6 +15,7 @@ import type { RiskLevel } from "@/types/risk";
 import { cn } from "@/lib/utils";
 import { hasRiskScore } from "@/lib/risk-creation";
 import { ChevronRight } from "@/components/shared/icons";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -46,23 +47,23 @@ export interface RiskScoreSelection {
 
 export interface RiskScorePickerTriggerProps extends RiskScoreSelection {
   title: string;
-  presentation?: "compact" | "card";
   onClick: () => void;
   disabled?: boolean;
   invalid?: boolean;
   id?: string;
+  className?: string;
   "aria-describedby"?: string;
 }
 
 export function RiskScorePickerTrigger({
   title,
-  presentation = "compact",
   probability,
   impact,
   onClick,
   disabled = false,
   invalid = false,
   id,
+  className,
   "aria-describedby": ariaDescribedBy,
 }: RiskScorePickerTriggerProps) {
   const metrics = calculateRiskMetrics(probability, impact);
@@ -75,63 +76,48 @@ export function RiskScorePickerTrigger({
       onClick={onClick}
       disabled={disabled}
       data-invalid={invalid || undefined}
+      aria-haspopup="dialog"
       aria-describedby={ariaDescribedBy}
-      aria-label={assessed ? `Pilih ${title.toLowerCase()} dari heatmap. Probabilitas ${probability}, dampak ${impact}, skor ${metrics.inherentScore}.` : `${title} belum dinilai. Pilih probabilitas dan dampak.`}
+      aria-label={assessed
+        ? `${title}. Skor ${metrics.inherentScore}, ${getRiskLevelLabel(metrics.level)}, probabilitas ${probability}, dampak ${impact}.`
+        : `${title} belum dinilai.${disabled ? "" : " Pilih probabilitas dan dampak."}`}
       className={cn(
-        "group self-start border border-border bg-card text-left hover:border-foreground/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:hover:border-border disabled:cursor-not-allowed disabled:opacity-60 data-[invalid]:border-destructive data-[invalid]:ring-2 data-[invalid]:ring-destructive/20",
-        presentation === "card"
-          ? "flex min-h-64 w-full max-w-[280px] flex-col justify-between gap-8 overflow-hidden rounded-[24px] border-transparent bg-workspace p-5 text-foreground hover:border-transparent disabled:hover:border-transparent"
-          : "flex min-h-11 w-fit max-w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-[background-color,border-color] hover:bg-muted/20",
+        "grid min-h-16 w-full max-w-[620px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 self-start rounded-lg border border-border bg-card px-3 py-2.5 text-start sm:px-4",
+        "transition-transform duration-150 ease-out enabled:hover:bg-muted/30 enabled:active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60 data-[invalid]:border-destructive data-[invalid]:ring-2 data-[invalid]:ring-destructive/20 motion-reduce:transition-none motion-reduce:enabled:active:scale-100",
+        className,
       )}
     >
-      {!assessed ? (
-        <span className="flex min-h-11 flex-col gap-2">
-          <span className="text-sm font-medium">Belum dinilai</span>
-          <span className="text-xs text-muted-foreground">Pilih probabilitas dan dampak</span>
-        </span>
-      ) : presentation === "card" ? (
-        <>
-          <span className="flex items-start justify-between gap-4">
-            <span className="flex min-w-0 flex-col gap-2">
-              <span className="text-xs font-medium uppercase tracking-[0.5px]">Skor</span>
-              <span className="text-5xl font-semibold leading-none tracking-tight tabular-nums">
-                <MotionNumber value={metrics.inherentScore} />
-              </span>
+      {assessed ? (
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-2xl leading-none font-semibold tabular-nums">
+              <MotionNumber value={metrics.inherentScore} />
             </span>
-            <ChevronRight aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          </span>
-          <span className="flex flex-col gap-4">
-            <span className="inline-flex items-center gap-1.5 text-lg font-medium leading-tight">
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: levelToFillColor(metrics.level) }} />
+            <Badge variant="outline" className={levelToColor(metrics.level)}>
               {getRiskLevelLabel(metrics.level)}
+            </Badge>
+          </span>
+          <span className="flex items-center gap-3 sm:border-s sm:border-border sm:ps-4">
+            <span className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground">Probabilitas</span>
+              <span className="text-base font-semibold tabular-nums">{probability}</span>
             </span>
-            <span className="grid grid-cols-2 gap-4">
-              {[
-                { label: "Probabilitas", value: probability },
-                { label: "Dampak", value: impact },
-              ].map(({ label, value }) => (
-                <span key={label} className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs tracking-[0.5px]">{label}</span>
-                  <span className="text-2xl font-semibold leading-none tracking-tight tabular-nums"><MotionNumber value={value} /></span>
-                </span>
-              ))}
+            <span className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground">Dampak</span>
+              <span className="text-base font-semibold tabular-nums">{impact}</span>
             </span>
           </span>
-        </>
+        </span>
       ) : (
-        <span className="flex shrink-0 items-center gap-2">
-          <span className="text-3xl font-mono font-medium leading-none tracking-tight text-foreground tabular-nums">
-            <MotionNumber value={metrics.inherentScore} />
-          </span>
-          <span
-            className={cn(
-              "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-              levelToColor(metrics.level),
-            )}
-          >
-            {getRiskLevelLabel(metrics.level)}
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground transition-transform duration-150 ease-(--ease-out) group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-medium">Belum dinilai</span>
+          {!disabled && <span className="text-xs text-muted-foreground">Pilih probabilitas dan dampak</span>}
+        </span>
+      )}
+      {!disabled && (
+        <span className="flex items-center gap-1 text-sm font-medium">
+          {assessed && <span className="hidden sm:inline">Ubah skor</span>}
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </span>
       )}
     </button>
@@ -159,6 +145,7 @@ export function RiskScoreHeatmapModal({
 }: RiskScoreHeatmapModalProps) {
   const [draft, setDraft] = useState<RiskScoreSelection>({ probability, impact });
   const cellRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const returnFocus = useRef<HTMLElement | null>(null);
 
   const selectedMetrics = calculateRiskMetrics(draft.probability, draft.impact);
 
@@ -199,7 +186,18 @@ export function RiskScoreHeatmapModal({
       <DialogContent
         className="overflow-hidden sm:max-w-3xl"
         showCloseButton={false}
-        onOpenAutoFocus={() => setDraft({ probability, impact })}
+        onOpenAutoFocus={() => {
+          const activeElement = document.activeElement;
+          returnFocus.current = activeElement instanceof HTMLElement ? activeElement : null;
+          setDraft({ probability, impact });
+        }}
+        onCloseAutoFocus={(event) => {
+          const previous = returnFocus.current;
+          if (previous?.isConnected) {
+            event.preventDefault();
+            previous.focus();
+          }
+        }}
       >
         <DialogHeader className="gap-0">
           <DialogTitle className="text-base">{title}</DialogTitle>

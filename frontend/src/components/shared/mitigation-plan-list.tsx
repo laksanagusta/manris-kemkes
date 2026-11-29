@@ -5,7 +5,8 @@ import { Plus, Pencil, Trash2 } from "@/components/shared/icons";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "./app-drawer";
 import { ActionButton } from "./design-system/actions/action-button";
-import { InsetList, InsetListItem } from "./design-system/layout/inset-list";
+import { InsetList, InsetListItem, numberedInsetListActionClass } from "./design-system/layout/inset-list";
+import { cn } from "@/lib/utils";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +25,7 @@ const typeOptions = [
 
 type Props = {
   presentation?: "list" | "table";
+  numbered?: boolean;
   beforeAdd?: ReactNode;
   items: MitigationItem[];
   onChange: (items: MitigationItem[]) => void;
@@ -40,6 +42,7 @@ type Props = {
 
 export function MitigationPlanList({
   presentation = "list",
+  numbered = false,
   beforeAdd,
   items,
   onChange,
@@ -106,20 +109,23 @@ export function MitigationPlanList({
           ) : (
             <InsetList
               aria-label="Rencana mitigasi"
-              className="rounded-lg bg-card px-5 shadow-(--surface-shadow-low) sm:px-6"
+              numbered={numbered}
+              className={numbered ? undefined : "rounded-lg bg-card px-5 shadow-(--surface-shadow-low) sm:px-6"}
             >
               {items.length ? items.map((item, index) => {
                 const type = typeOptions.find(option => option.value === (item.mitigationType ?? "reduce_probability"));
                 return (
                   <InsetListItem
                     key={item.id ?? index}
-                    className="py-4"
+                    number={numbered ? index + 1 : undefined}
+                    className={numbered ? undefined : "py-4"}
                     action={!disabled ? (
                       <div className="flex items-center gap-1">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
+                          className={numbered ? numberedInsetListActionClass : undefined}
                           aria-label={`Edit rencana mitigasi ${index + 1}`}
                           onClick={event => {
                             triggerRef.current = event.currentTarget;
@@ -132,6 +138,7 @@ export function MitigationPlanList({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
+                          className={numbered ? numberedInsetListActionClass : undefined}
                           aria-label={`Hapus rencana mitigasi ${index + 1}`}
                           onClick={() => onChange(items.filter((_, i) => i !== index))}
                         >
@@ -140,7 +147,10 @@ export function MitigationPlanList({
                       </div>
                     ) : undefined}
                   >
-                    <p className="whitespace-pre-wrap wrap-break-word text-sm font-medium text-card-foreground">
+                    <p className={cn(
+                      "whitespace-pre-wrap wrap-break-word text-sm",
+                      numbered ? "leading-5 text-foreground" : "font-medium text-card-foreground",
+                    )}>
                       {item.action || "Rencana belum diisi"}
                     </p>
                     <p className="mt-0.5 wrap-break-word text-sm text-muted-foreground">
@@ -153,8 +163,8 @@ export function MitigationPlanList({
                   </InsetListItem>
                 );
               }) : (
-                <InsetListItem className="py-4">
-                  <p className="text-sm text-muted-foreground">Belum ada rencana mitigasi.</p>
+                <InsetListItem className={numbered ? "min-h-11 px-2 sm:px-3" : "py-4"}>
+                  <p className={numbered ? "text-xs text-tertiary-foreground" : "text-sm text-muted-foreground"}>Belum ada rencana mitigasi.</p>
                 </InsetListItem>
               )}
             </InsetList>

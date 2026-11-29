@@ -5,7 +5,7 @@ import { useCollectionSorting } from "../collections/collection-sorting";
 import { riskRegisterActionsWidth, riskRegisterColumns } from "../domain/risk-register-columns";
 import riskTableStyles from "../domain/risk-register-table.module.css";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatRiskScore, getRiskLevelFromNilai } from "@/lib/risk";
 import {
   ActionIconButton,
@@ -17,6 +17,8 @@ import {
   CollectionTableHeaderRow,
   CollectionToolbar,
   CollectionSearchField,
+  CollectionSelectionBar,
+  DestructiveButton,
   DynamicTableFilters,
   RiskTableIdentity,
   RiskCategoryIndicator,
@@ -26,15 +28,17 @@ import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CollectionCode } from "@/components/shared/design-system/collections/collection-code";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RiskExportButton } from "../actions/risk-export-button";
+import { toast } from "sonner";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 
 const rows = [
-  { createdAt: "2026-10-01T09:00:00Z", id: "R-001", title: "Kegagalan pengiriman notifikasi otomatis sinyal kewaspadaan dini penyakit", status: "Aktif", score: 14, monitoring: { q1: "final", q2: "final", q3: "final", q4: "final" }, unit: "Direktorat Surveilans dan Karantina Kesehatan", category: "Operasional" },
-  { createdAt: "2026-10-02T09:00:00Z", id: "R-002", title: "Ketersediaan logistik", status: "Draf", score: 12, monitoring: { q1: "final", q2: "draft" }, unit: "Logistik", category: "Operasional" },
-  { createdAt: "2026-10-03T09:00:00Z", id: "R-003", title: "Kapasitas layanan", status: "Aktif", score: 15, monitoring: { q1: "final", q2: "final", q3: "final" }, unit: "Pelayanan", category: "Strategis" },
-  { createdAt: "2026-10-04T09:00:00Z", id: "R-004", title: "Ketepatan data program", status: "Aktif", score: 10, monitoring: { q1: "final", q2: "final" }, unit: "Surveilans", category: "Kepatuhan" },
-  { createdAt: "2026-10-05T09:00:00Z", id: "R-005", title: "Gangguan sistem informasi", status: "Diarsipkan", score: 8, monitoring: { q1: "draft" }, unit: "TI", category: "Operasional" },
-  { createdAt: "2026-10-06T09:00:00Z", id: "R-006", title: "Ketersediaan tenaga", status: "Draf", score: 6, monitoring: {}, unit: "Pelayanan", category: "Strategis" },
+  { createdAt: "2026-10-01T09:00:00Z", id: "MR-0001", title: "Kegagalan pengiriman notifikasi otomatis sinyal kewaspadaan dini penyakit", status: "Aktif", score: 14, monitoring: { q1: "final", q2: "final", q3: "final", q4: "final" }, unit: "Direktorat Surveilans dan Karantina Kesehatan", category: "Operasional" },
+  { createdAt: "2026-10-02T09:00:00Z", id: "MR-0002", title: "Ketersediaan logistik", status: "Draf", score: 12, monitoring: { q1: "final", q2: "draft" }, unit: "Logistik", category: "Operasional" },
+  { createdAt: "2026-10-03T09:00:00Z", id: "MR-0003", title: "Kapasitas layanan", status: "Aktif", score: 15, monitoring: { q1: "final", q2: "final", q3: "final" }, unit: "Pelayanan", category: "Strategis" },
+  { createdAt: "2026-10-04T09:00:00Z", id: "MR-0004", title: "Ketepatan data program", status: "Aktif", score: 10, monitoring: { q1: "final", q2: "final" }, unit: "Surveilans", category: "Kepatuhan" },
+  { createdAt: "2026-10-05T09:00:00Z", id: "MR-0005", title: "Gangguan sistem informasi", status: "Diarsipkan", score: 8, monitoring: { q1: "draft" }, unit: "TI", category: "Operasional" },
+  { createdAt: "2026-10-06T09:00:00Z", id: "MR-0006", title: "Ketersediaan tenaga", status: "Draf", score: 6, monitoring: {}, unit: "Pelayanan", category: "Strategis" },
 ];
 
 const [codeColumn, ...exampleColumns] = riskRegisterColumns;
@@ -48,6 +52,7 @@ export function TableExample() {
   const [hasChildren, setHasChildren] = useState(true);
   const [organization, setOrganization] = useState("all");
   const [selected, setSelected] = useState<string[]>([]);
+  const selectAllRef = useRef<HTMLButtonElement>(null);
   const filtered = rows.filter(row => (!hasChildren || organization === "all" || row.unit === organization) && (status === "Semua" || row.status === status) && `${row.title} ${row.unit}`.toLowerCase().includes(search.toLowerCase()));
   const collectionSort = useCollectionSorting(filtered,{Risiko:r=>r.title,Status:r=>r.status,Skor:r=>r.score,Kategori:r=>r.category,"Nama Organisasi":r=>r.unit});
   const [page, setPage] = useState(1);
@@ -56,11 +61,21 @@ export function TableExample() {
   const visible = collectionSort.rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const allSelected = visible.length > 0 && visible.every((row) => selected.includes(row.id));
   const someSelected = visible.some((row) => selected.includes(row.id));
+  const selectedRows = visible.filter((row) => selected.includes(row.id));
+  const draftCount = selectedRows.filter((row) => row.status === "Draf").length;
+  const archiveCount = selectedRows.filter((row) => row.status === "Aktif").length;
 
   return (
     <div className={`space-y-4 ${riskTableStyles.register}`}>
       <label className="flex items-center gap-2 text-sm"><Checkbox checked={hasChildren} onCheckedChange={(checked) => { setHasChildren(checked === true); setOrganization("all"); setPage(1); }} />Organisasi memiliki child</label>
       <CollectionToolbar
+        actions={
+          <RiskExportButton
+            showIcon={false}
+            disabled={visible.length === 0}
+            onClick={() => toast.info("Ekspor mencakup semua risiko contoh sesuai filter.")}
+          />
+        }
         leading={
           <DynamicTableFilters
             growSearch
@@ -103,7 +118,7 @@ export function TableExample() {
             <CollectionTableHeaderRow>
               <CollectionTableHead className="text-start">{codeColumn.label}</CollectionTableHead>
               <CollectionTableHead className="px-0 text-center">
-                <Checkbox aria-label="Pilih semua risiko contoh" checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                <Checkbox ref={selectAllRef} aria-label="Pilih semua risiko contoh" className={riskTableStyles.selectRisks} checked={allSelected ? true : someSelected ? "indeterminate" : false}
                   disabled={!visible.length} onCheckedChange={(checked) => setSelected(checked ? visible.map((row) => row.id) : [])} />
               </CollectionTableHead>
               {columns.map(({ id, label }) => id === "created"
@@ -151,6 +166,31 @@ export function TableExample() {
         </Table>
       <CollectionPagination itemLabel="risiko contoh" page={currentPage} pageSize={pageSize} pageSizeOptions={[5, 10, 20]} total={collectionSort.rows.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
       </CollectionTableCard>
+      <CollectionSelectionBar
+        count={selectedRows.length}
+        onClear={() => {
+          setSelected([]);
+          selectAllRef.current?.focus();
+        }}
+      >
+        {draftCount > 0 && (
+          <DestructiveButton size="sm" onClick={() => toast.info(`${draftCount} draf contoh siap ditinjau sebelum dihapus.`)}>
+            Hapus draf ({draftCount})
+          </DestructiveButton>
+        )}
+        {archiveCount > 0 && (
+          <DestructiveButton size="sm" onClick={() => toast.info(`${archiveCount} risiko contoh siap ditinjau sebelum diarsipkan.`)}>
+            Arsipkan ({archiveCount})
+          </DestructiveButton>
+        )}
+        <RiskExportButton
+          variant="default"
+          size="sm"
+          showIcon={false}
+          selectedCount={selectedRows.length}
+          onClick={() => toast.info(`Ekspor mencakup ${selectedRows.length} risiko contoh terpilih.`)}
+        />
+      </CollectionSelectionBar>
     </div>
   );
 }

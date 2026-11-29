@@ -1,7 +1,7 @@
 import { api } from "@/lib/api";
 import type { RiskCategory, RiskCurrentAssessment, RiskStatus } from "@/types/risk";
 
-export type RiskRegisterStatusFilter = "all" | RiskStatus;
+export type RiskRegisterStatusFilter = "all" | RiskStatus | "my_approvals";
 export type RiskRegisterLifecycleFilter = "active" | "archived" | "all";
 export type RiskRegisterCategoryFilter = "all" | Exclude<RiskCategory, "">;
 export type RiskRegisterProfileFilter = "active" | "history" | "all";
@@ -64,7 +64,7 @@ interface ListRiskRegisterParams {
   q?: string;
   lifecycle?: RiskRegisterLifecycleFilter;
   profile?: RiskRegisterProfileFilter;
-  status?: RiskStatus;
+  status?: Exclude<RiskRegisterStatusFilter, "all">;
   category?: Exclude<RiskCategory, "">;
   assessment_cycle?: string;
   monitoring_status?: "monitored" | "not_monitored";
@@ -123,4 +123,12 @@ export async function archiveRisk(
 
 export async function restoreRisk(token: string, riskId: string) {
   return api.post<{ message: string }>(`/risks/${riskId}/restore`, {}, token);
+}
+
+export function archiveSelectedRisks(token: string, ids: string[], reason: string) {
+  return api.post<{ archived: number }>("/risks/batch/archive", { ids, reason }, token);
+}
+
+export function deleteRiskDrafts(token: string, ids: string[]) {
+  return api.delete<{ deleted: number }>("/risks/batch", { ids }, token);
 }

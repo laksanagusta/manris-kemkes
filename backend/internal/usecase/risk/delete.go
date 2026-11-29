@@ -4,17 +4,18 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	"github.com/manris/backend/internal/domain/entity"
-	"github.com/manris/backend/internal/domain/errors"
-	"github.com/manris/backend/internal/domain/repository"
 )
+
+type riskDraftDeletionRepository interface {
+	DeleteDrafts(ctx context.Context, ids, orgIDs []uuid.UUID) error
+}
 
 // DeleteRiskUseCase handles risk deletion business logic
 type DeleteRiskUseCase struct {
-	riskRepo repository.RiskRepository
+	riskRepo riskDraftDeletionRepository
 }
 
-func NewDeleteRiskUseCase(riskRepo repository.RiskRepository) *DeleteRiskUseCase {
+func NewDeleteRiskUseCase(riskRepo riskDraftDeletionRepository) *DeleteRiskUseCase {
 	return &DeleteRiskUseCase{
 		riskRepo: riskRepo,
 	}
@@ -25,23 +26,23 @@ type DeleteRiskOutput struct {
 }
 
 func (uc *DeleteRiskUseCase) Execute(ctx context.Context, id uuid.UUID, orgIDs []uuid.UUID) (*DeleteRiskOutput, error) {
-	// 1. Get existing risk to check if it exists
-	risk, err := uc.riskRepo.GetByID(ctx, id, orgIDs)
-	if err != nil {
-		return nil, errors.ErrRiskNotFound
-	}
-
-	// 2. Business rule: only drafts can be deleted.
-	if risk.Status != entity.RiskStatusDraft {
-		return nil, errors.ErrOnlyDraftRisksDeleted
-	}
-
-	// 3. Delete from database
-	if err := uc.riskRepo.Delete(ctx, id); err != nil {
+	if err := uc.riskRepo.DeleteDrafts(ctx, []uuid.UUID{id}, orgIDs); err != nil {
 		return nil, err
 	}
 
 	return &DeleteRiskOutput{
 		Message: "Risk deleted successfully",
 	}, nil
+}
+
+func (uc *DeleteRiskUseCase) ExecuteBatch(ctx context.Context, ids, orgIDs []uuid.UUID) (int, error) {
+	uniqueIDs, err := validateRiskSelection(ids)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := uc.riskRepo.DeleteDrafts(ctx, uniqueIDs, orgIDs); err != nil {
+		return 0, err
+	}
+	return len(uniqueIDs), nil
 }

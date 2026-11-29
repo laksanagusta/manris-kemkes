@@ -176,6 +176,13 @@ func (h *RiskHandler) ListRiskRegister(c *fiber.Ctx) error {
 		SortBy:           strings.TrimSpace(c.Query("sort_by", "")),
 		SortOrder:        strings.TrimSpace(c.Query("sort_order", "")),
 	}
+	if input.Status == "my_approvals" {
+		if scope.UserID == uuid.Nil {
+			return handleError(c, domainerrors.ErrForbidden)
+		}
+		input.AssignedApproverID = scope.UserID
+		input.Status = "all"
+	}
 	// Validate sort_by — only "created_at" or "nilai" (priority) allowed
 	if input.SortBy != "" && input.SortBy != "created_at" && input.SortBy != "nilai" && input.SortBy != "title" && input.SortBy != "code" && input.SortBy != "category" && input.SortBy != "status" && input.SortBy != "assessment_cycle" {
 		return sendProblemDetails(c, 400, "Permintaan Tidak Valid", "https://api.manris.com/errors/bad-request", "sort_by tidak valid")
@@ -310,6 +317,31 @@ func (h *RiskHandler) ArchiveRisk(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{"data": result})
+}
+
+func (h *RiskHandler) ArchiveSelectedRisks(c *fiber.Ctx) error {
+	var input riskuc.ArchiveRiskBatchInput
+	if err := c.BodyParser(&input); err != nil {
+		return sendProblemDetails(c, 400, "Permintaan Tidak Valid", "https://api.manris.com/errors/bad-request", "daftar ID risiko atau alasan arsip tidak valid")
+	}
+
+	scope := middleware.GetAccessScope(c)
+	if scope == nil {
+		return handleError(c, domainerrors.ErrForbidden)
+	}
+	orgIDs, err := resolveOperationalOrgIDs(scope, "")
+	if err != nil {
+		return handleError(c, err)
+	}
+	archived, err := h.archiveUC.ExecuteBatch(c.Context(), input, orgIDs, scope)
+	if errors.Is(err, domainerrors.ErrRiskNotFound) {
+		return sendProblemDetails(c, 404, "Risiko Tidak Ditemukan", "https://api.manris.com/errors/not-found", "ada risiko terpilih yang tidak ditemukan")
+	}
+	if err != nil {
+		return handleError(c, err)
+	}
+
+	return c.JSON(fiber.Map{"data": fiber.Map{"archived": archived}})
 }
 
 func (h *RiskHandler) RestoreRisk(c *fiber.Ctx) error {
@@ -1004,10 +1036,41 @@ func (h *RiskHandler) DeleteRisk(c *fiber.Ctx) error {
 
 	result, err := h.deleteUC.Execute(c.Context(), id, orgIDs)
 	if err != nil {
+		if errors.Is(err, domainerrors.ErrRiskNotFound) {
+			return sendProblemDetails(c, 404, "Risiko Tidak Ditemukan", "https://api.manris.com/errors/not-found", err.Error())
+		}
 		return handleError(c, err)
 	}
 
 	return c.JSON(fiber.Map{"data": result})
+}
+
+// DeleteRiskDrafts handles DELETE /api/v1/risks/batch.
+func (h *RiskHandler) DeleteRiskDrafts(c *fiber.Ctx) error {
+	scope := middleware.GetAccessScope(c)
+	if scope == nil {
+		return handleError(c, domainerrors.ErrForbidden)
+	}
+	orgIDs, err := resolveOperationalOrgIDs(scope, "")
+	if err != nil {
+		return handleError(c, err)
+	}
+
+	var input struct {
+		IDs []uuid.UUID `json:"ids"`
+	}
+	if err := c.BodyParser(&input); err != nil {
+		return sendProblemDetails(c, 400, "Permintaan Tidak Valid", "https://api.manris.com/errors/bad-request", "daftar ID risiko tidak valid")
+	}
+
+	deleted, err := h.deleteUC.ExecuteBatch(c.Context(), input.IDs, orgIDs)
+	if errors.Is(err, domainerrors.ErrRiskNotFound) {
+		return sendProblemDetails(c, 404, "Risiko Tidak Ditemukan", "https://api.manris.com/errors/not-found", "sebagian risiko yang dipilih tidak dapat ditemukan")
+	}
+	if err != nil {
+		return handleError(c, err)
+	}
+	return c.JSON(fiber.Map{"data": fiber.Map{"deleted": deleted}})
 }
 
 // ListApprovedRisks handles GET /api/risks/trend

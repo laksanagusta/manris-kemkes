@@ -11,7 +11,7 @@ export function DetailSidePanelExample() {
         <section aria-labelledby="detail-panel-example-properties">
           <h2 id="detail-panel-example-properties" className="text-sm font-medium capitalize text-secondary-foreground">Properti</h2>
           <PropertyList compact className="[&_dt]:text-tertiary-foreground">
-            <div className="flex items-center justify-between gap-4"><PropertyLabel showIcon={false}>Kode risiko</PropertyLabel><dd className="max-w-[60%] break-words text-right font-sans">R-001</dd></div>
+            <div className="flex items-center justify-between gap-4"><PropertyLabel showIcon={false}>Kode risiko</PropertyLabel><dd className="max-w-[60%] break-words text-right font-sans">MR-0001</dd></div>
             <div className="flex items-center justify-between gap-4"><PropertyLabel showIcon={false}>Versi</PropertyLabel><dd className="text-right font-sans">v1</dd></div>
             <div className="flex items-center justify-between gap-4"><PropertyLabel showIcon={false}>Periode profil</PropertyLabel><dd className="text-right font-sans">Triwulan III 2026</dd></div>
             <div className="flex items-center justify-between gap-4"><PropertyLabel showIcon={false}>Status</PropertyLabel><dd><Badge variant="secondary">Draf</Badge></dd></div>
@@ -23,7 +23,7 @@ export function DetailSidePanelExample() {
             <Link href="/risk-events" className="group -mx-2 block rounded-md px-2 py-2 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/40">
               <p className="truncate text-sm font-medium leading-5 text-foreground" title="Gangguan layanan pelaporan pada seluruh unit operasional selama pemeliharaan jaringan">Gangguan layanan pelaporan pada seluruh unit operasional selama pemeliharaan jaringan</p>
               <div className="mt-1 flex min-w-0 items-center gap-2 text-sm leading-5 text-muted-foreground">
-                <span className="min-w-0 truncate font-mono">KJR-4f9311f1</span><Badge variant="destructive">Tinggi</Badge>
+                <span className="min-w-0 truncate font-mono">KR-0001</span><Badge variant="destructive">Tinggi</Badge>
                 <time dateTime="2026-11-08" className="ml-auto shrink-0">08 Nov 2026</time>
               </div>
             </Link>

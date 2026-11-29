@@ -632,22 +632,13 @@ func lockOrganizationForEvaluationSequence(ctx context.Context, q evaluationExec
 }
 
 func assignNextEvaluationSequence(ctx context.Context, q evaluationExecer, evaluation *entity.Evaluation) error {
-	var nextSequence int
-	if err := q.QueryRow(ctx, `
-		SELECT COALESCE(MAX(sequence_no), 0) + 1
-		FROM evaluations
-		WHERE organization_id = $1
-	`, evaluation.OrganizationID).Scan(&nextSequence); err != nil {
-		return fmt.Errorf("get next evaluation sequence: %w", err)
+	number, code, err := nextTransactionCode(ctx, q, "evaluation_code_seq", "EV")
+	if err != nil {
+		return err
 	}
-
-	evaluation.SequenceNo = nextSequence
-	evaluation.Code = formatEvaluationCode(nextSequence)
+	evaluation.SequenceNo = int(number)
+	evaluation.Code = code
 	return nil
-}
-
-func formatEvaluationCode(sequenceNo int) string {
-	return fmt.Sprintf("EV-%04d", sequenceNo)
 }
 
 func upsertEvaluationSections(ctx context.Context, q evaluationExecer, evaluation *entity.Evaluation) error {

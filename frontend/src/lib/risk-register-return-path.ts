@@ -3,7 +3,6 @@ const routingOrigin = "https://manris.invalid";
 const returnPaths = new Set([
   fallback,
   "/risk/annual-profiles",
-  "/work",
   "/intelligence/minutes",
   "/intelligence/transcript",
 ]);

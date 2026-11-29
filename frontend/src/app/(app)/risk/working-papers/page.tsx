@@ -55,7 +55,7 @@ import {
   WorkingPaperCreateDialog,
 } from "@/components/shared/working-paper-create-dialog";
 
-type WorkingPaperStatusFilter = "all" | WorkingPaperStatus;
+type WorkingPaperStatusFilter = "all" | WorkingPaperStatus | "my_signing";
 
 function getWorkingPaperStatusFilter(
   value: string | null,
@@ -64,7 +64,8 @@ function getWorkingPaperStatusFilter(
     value === "draft" ||
     value === "signing" ||
     value === "completed" ||
-    value === "cancelled"
+    value === "cancelled" ||
+    value === "my_signing"
   ) {
     return value;
   }
@@ -142,6 +143,7 @@ function WorkingPaperFiltersToolbar({
           onChange: (value) => onStatusFilterChange(value as WorkingPaperStatusFilter),
           options: [
             { value: "all", label: "Semua status" },
+            { value: "my_signing", label: "Giliran tanda tangan saya" },
             ...Object.entries(statusLabels).map(([value, label]) => ({ value, label })),
           ],
         },

@@ -88,6 +88,7 @@ export function AnnualProfileCollection({
 }) {
   const setHeaderActions = useSetHeaderActions();
   const [adding, setAdding] = useState(false);
+  const [initiationReady, setInitiationReady] = useState(false);
   const [deleting, setDeleting] =
     useState<AnnualProfileListVersion | null>(null);
   const [deletePending, setDeletePending] = useState(false);
@@ -104,13 +105,18 @@ export function AnnualProfileCollection({
       <Button
         ref={addTrigger}
         disabled={!canAdd}
-        onClick={() => setAdding(true)}
+        aria-busy={adding && !initiationReady}
+        onClick={() => {
+          if (adding) return;
+          setInitiationReady(false);
+          setAdding(true);
+        }}
       >
         <Plus aria-hidden="true" />
-        Tambah profil
+        {adding && !initiationReady ? "Memuat profil…" : "Tambah profil"}
       </Button>
     ),
-    [canAdd],
+    [adding, canAdd, initiationReady],
   );
   const headerAction = embedded ? (canAdd ? add : undefined) : add;
 
@@ -331,6 +337,8 @@ export function AnnualProfileCollection({
       )}
       {adding && (
         <AnnualProfileInitiationDialog
+          ready={initiationReady}
+          setReady={setInitiationReady}
           defaultYear={defaultYear}
           versions={ownVersions}
           loadPickup={loadPickup}

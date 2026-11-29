@@ -61,11 +61,10 @@ func main() {
 		container.ControlCreateUC, container.ControlGetUC, container.ControlUpdateUC, container.ControlDeleteUC, container.ControlListUC, container.ControlDashboardUC,
 	)
 	cleanRiskEventHandler := httpHandler.NewRiskEventHandler(container.RiskEventService)
-	operatorWorkHandler := httpHandler.NewOperatorWorkHandler(container.OperatorWorkService)
 	riskEventNoteHandler := httpHandler.NewRiskEventNoteHandler(container.RiskEventNoteService)
 	monitoringEvidenceHandler := httpHandler.NewMonitoringEvidenceHandler(postgresrepo.NewRiskMonitoringEvidenceRepository(container.Pool))
 	approvalHandler := httpHandler.NewApprovalHandler(
-		container.ApprovalListUC, container.ApprovalSubmitUC, container.ApprovalActionUC, container.ApprovalGetDetailUC, container.ApprovalGetPendingCountUC, container.ApprovalGetByEntityUC,
+		container.ApprovalSubmitUC, container.ApprovalActionUC, container.ApprovalGetDetailUC, container.ApprovalGetByEntityUC,
 	)
 
 	// Auth handlers (Clean Architecture)
@@ -187,7 +186,7 @@ func main() {
 		container.ExternalPICGetOrCreateUC, container.ExternalPICListUC, container.ExternalPICDeleteUC,
 	)
 
-	wpHandler := httpHandler.NewWorkingPaperHandler(container.WPUseCase, container.WPRepository)
+	wpHandler := httpHandler.NewWorkingPaperHandler(container.WPUseCase)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -327,7 +326,6 @@ func main() {
 	// Risks (Clean Architecture)
 	protected.Get("/risks", cleanRiskHandler.ListRisks)
 	protected.Get("/risks/register", cleanRiskHandler.ListRiskRegister)
-	protected.Get("/work-items", operatorWorkHandler.List)
 	protected.Get("/risk-monitorings", cleanRiskHandler.ListRiskMonitorings)
 	protected.Get("/risks/cycle-snapshot", cleanRiskHandler.ListCycleSnapshot)
 	protected.Get("/risks/review-queue", cleanRiskHandler.ListReviewQueue)
@@ -344,9 +342,11 @@ func main() {
 	protected.Post("/risks/:id/reassess", cleanRiskHandler.CreateReassessment)
 	protected.Post("/risks/:id/monitorings", cleanRiskHandler.StartMonitoring)
 	protected.Post("/risks/:id/revisions", cleanRiskHandler.StartRevision)
+	protected.Post("/risks/batch/archive", cleanRiskHandler.ArchiveSelectedRisks)
 	protected.Post("/risks/:id/archive", cleanRiskHandler.ArchiveRisk)
 	protected.Post("/risks/:id/restore", cleanRiskHandler.RestoreRisk)
 	protected.Put("/risks/:id", cleanRiskHandler.UpdateRisk)
+	protected.Delete("/risks/batch", cleanRiskHandler.DeleteRiskDrafts)
 	protected.Delete("/risks/:id", cleanRiskHandler.DeleteRisk)
 	protected.Get("/risk-monitorings/:id", cleanRiskHandler.GetMonitoring)
 	protected.Get("/risk-monitorings/:id/evidence", monitoringEvidenceHandler.Get)
@@ -408,9 +408,6 @@ func main() {
 	protected.Post("/ai/document-intelligence/analyze", cleanAIHandler.AnalyzeDocumentIntelligence)
 
 	// Approval Workflow (New Clean Architecture)
-	protected.Get("/inbox", httpHandler.ListInbox(postgresrepo.NewInboxRepository(container.Pool)))
-	protected.Get("/approvals", approvalHandler.List)
-	protected.Get("/approvals/pending-count", approvalHandler.GetPendingCount)
 	protected.Get("/approvals/by-entity", approvalHandler.GetByEntity)
 	protected.Get("/approvals/:id", approvalHandler.GetDetail)
 	protected.Post("/approvals/submit", approvalHandler.Submit)
@@ -445,8 +442,6 @@ func main() {
 
 	// Working Papers — static routes MUST come before /:id
 	protected.Get("/working-papers", wpHandler.List)
-	protected.Get("/working-papers/pending-count", wpHandler.GetPendingSigningCount)
-	protected.Get("/working-papers/pending-signing", wpHandler.ListPendingSigning)
 	protected.Get("/working-papers/roster-preview", wpHandler.PreviewRoster)
 	protected.Post("/working-papers", wpHandler.Create)
 	protected.Get("/working-papers/:id", wpHandler.Get)

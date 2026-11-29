@@ -1,4 +1,4 @@
-export function getPostAuthRoute(role: string, mustChangePassword: boolean): string {
+export function getPostAuthRoute(_role: string, mustChangePassword: boolean): string {
   if (mustChangePassword) return "/change-password";
-  return role === "unit" ? "/work" : "/overview";
+  return "/overview";
 }

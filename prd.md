@@ -48,7 +48,6 @@ Platform SaaS untuk **mendigitalisasi seluruh siklus manajemen risiko dan pelapo
 | Halaman | Super Admin | Unit | Reviewer | Pimpinan |
 |---------|:-----------:|:----:|:--------:|:--------:|
 | Dashboard | ✅ | ✅ | ✅ | ✅ |
-| Inbox Persetujuan | ✅ | ❌ | ❌ | ✅ |
 | Risk Assessments | ✅ | ✅ | ✅ | ✅ |
 | Control Library | ✅ | ✅ | ✅ | ❌ |
 | Monitoring & Review | ✅ | ✅ | ✅ | ✅ |
@@ -57,6 +56,8 @@ Platform SaaS untuk **mendigitalisasi seluruh siklus manajemen risiko dan pelapo
 | Incident Register | ✅ | ✅ | ❌ | ❌ |
 | AI Tools (3 halaman) | ✅ | ✅ | ✅ | ✅ |
 | Management (Users & Criteria) | ✅ | ❌ | ❌ | ❌ |
+
+Tindakan persetujuan tersedia pada detail risiko sesuai alur dan penugasan approver.
 
 ---
 
@@ -145,17 +146,17 @@ Modul inti untuk mendigitalisasi seluruh siklus manajemen risiko sesuai **ISO 31
 
 ---
 
-### 4.4 ✅ Approval Workflow (Inbox Persetujuan)
+### 4.4 ✅ Approval Workflow (dari detail risiko)
 
 Alur persetujuan berjenjang untuk risiko yang sudah di-finalize:
 
 1. **Unit Kerja** membuat dan memfinalisasi risiko
-2. Risiko masuk ke **Inbox Persetujuan** Pimpinan
-3. Pimpinan bisa:
+2. Reviewer atau approver memilih **Persetujuan saya** pada filter Status di Register untuk menemukan risiko yang menunggu keputusan mereka.
+3. Pada panel detail risiko, approver bisa:
    - **Approve** — Menyetujui risiko
    - **Reject** — Menolak dengan catatan
 
-**Halaman:** `/inbox` (hanya untuk Pimpinan & Super Admin)
+Keputusan dan riwayat persetujuan tersedia di detail risiko. Tidak ada halaman agregat Inbox Persetujuan.
 
 ---
 
@@ -504,7 +505,6 @@ Berikut mapping lengkap antara tahapan ISO 31000 dengan fitur MANRIS:
 │
 ├── 🏠 MAIN MENU
 │   ├── Dashboard ─────────── Executive Dashboard (KPI, Heatmap, Trends)
-│   ├── Inbox Persetujuan ─── Approval queue untuk Pimpinan
 │   ├── Risk Assessments ──── Risk Register + CRUD
 │   ├── Control Library ───── Pustaka kontrol + Testing
 │   ├── Monitoring & Review ─ Overdue monitoring + eskalasi
@@ -543,7 +543,7 @@ Berikut mapping lengkap antara tahapan ISO 31000 dengan fitur MANRIS:
 - [ ] Incident Register (5W1H + CAPA)
 - [ ] Mitigation Progress Tracking
 - [ ] Risk Versioning (periodic snapshots)
-- [ ] Approval Workflow (Inbox Persetujuan)
+- [ ] Approval Workflow (tindakan dari detail risiko)
 
 ### Fase 4 — Advanced ISO 31000 Compliance
 - [ ] Control Library & Testing

@@ -4,6 +4,7 @@ package agenttools
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -179,26 +180,26 @@ func TestIntegrationAdHocReportUsesAuthorizedCompletePopulation(t *testing.T) {
 	}
 }
 
-func TestIntegrationRiskCodesIgnoreImportLabelsAndUseNumericOrdering(t *testing.T) {
+func TestIntegrationRiskCodeReservationsIgnoreManualLabels(t *testing.T) {
 	f := newDomainFixture(t)
-	other := newDomainFixture(t)
 	ctx := t.Context()
-	if _, err := f.pool.Exec(ctx, `UPDATE risks SET code='R-999' WHERE id=$1`, other.risk.ID); err != nil {
+	repo := postgres.NewRiskRepository(f.pool)
+
+	first, err := repo.NextRiskCode(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.pool.Exec(ctx, `UPDATE risks SET code='R-1000' WHERE id=$1`, f.risk.ID); err != nil {
+	if _, err := f.pool.Exec(ctx, `UPDATE risks SET code='R-ZZ-imported-risk' WHERE id=$1`, f.risk.ID); err != nil {
 		t.Fatal(err)
 	}
-	code, err := postgres.NewRiskRepository(f.pool).NextRiskCode(ctx)
-	if err != nil || code != "R-1001" {
-		t.Fatalf("numeric allocation: %q %v", code, err)
-	}
-	// A lexically larger imported label must not reset allocation to R-001.
-	if _, err = f.pool.Exec(ctx, `UPDATE risks SET code='R-ZZ-imported-risk' WHERE id=$1`, f.risk.ID); err != nil {
+	second, err := repo.NextRiskCode(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	code, err = postgres.NewRiskRepository(f.pool).NextRiskCode(ctx)
-	if err != nil || code != "R-1000" {
-		t.Fatalf("import label reset existing numeric codes: %q %v", code, err)
+	firstNumber, firstErr := strconv.ParseInt(strings.TrimPrefix(first, "MR-"), 10, 64)
+	secondNumber, secondErr := strconv.ParseInt(strings.TrimPrefix(second, "MR-"), 10, 64)
+	if !strings.HasPrefix(first, "MR-") || !strings.HasPrefix(second, "MR-") ||
+		len(first) < 7 || len(second) < 7 || firstErr != nil || secondErr != nil || secondNumber <= firstNumber {
+		t.Fatalf("expected increasing MR codes for both reservations, got %q and %q", first, second)
 	}
 }

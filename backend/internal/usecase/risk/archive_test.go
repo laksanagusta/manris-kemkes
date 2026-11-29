@@ -12,9 +12,10 @@ import (
 )
 
 type archiveRiskRepo struct {
-	byID      *entity.Risk
-	updated   *entity.Risk
-	updateErr error
+	byID       *entity.Risk
+	updated    *entity.Risk
+	updateErr  error
+	archiveErr error
 }
 
 func (r *archiveRiskRepo) GetByID(_ context.Context, _ uuid.UUID, _ []uuid.UUID) (*entity.Risk, error) {
@@ -35,12 +36,14 @@ func (r *archiveRiskRepo) UpdateArchiveMetadata(_ context.Context, risk *entity.
 	return nil
 }
 
-type archiveLockChecker struct {
-	blocked bool
-}
-
-func (r *archiveLockChecker) HasBlockingDocumentLink(_ context.Context, _ uuid.UUID) (bool, error) {
-	return r.blocked, nil
+func (r *archiveRiskRepo) ArchiveRisks(ctx context.Context, _ []uuid.UUID, _ []uuid.UUID, at time.Time, reason string, actor uuid.UUID) error {
+	if r.archiveErr != nil {
+		return r.archiveErr
+	}
+	copy := *r.byID
+	copy.ArchivedAt = &at
+	copy.ArchivedReason = reason
+	return r.UpdateArchiveMetadata(ctx, &copy, actor)
 }
 
 func TestArchiveRiskUseCase_ExecuteArchivesApprovedCurrentRisk(t *testing.T) {
@@ -63,7 +66,7 @@ func TestArchiveRiskUseCase_ExecuteArchivesApprovedCurrentRisk(t *testing.T) {
 		OrganizationID: &orgID,
 	}
 
-	uc := NewArchiveRiskUseCase(repo, &archiveLockChecker{})
+	uc := NewArchiveRiskUseCase(repo)
 	result, err := uc.Execute(context.Background(), ArchiveRiskInput{
 		ID:     repo.byID.ID,
 		Reason: "Risiko sudah tidak relevan",
@@ -103,7 +106,8 @@ func TestArchiveRiskUseCase_ExecuteRejectsDraftRisk(t *testing.T) {
 		OrganizationID: &orgID,
 	}
 
-	uc := NewArchiveRiskUseCase(repo, &archiveLockChecker{})
+	repo.archiveErr = domainerrors.ErrOnlyApprovedCurrentArchived
+	uc := NewArchiveRiskUseCase(repo)
 	_, err := uc.Execute(context.Background(), ArchiveRiskInput{
 		ID:     repo.byID.ID,
 		Reason: "Tidak relevan",
@@ -134,7 +138,8 @@ func TestArchiveRiskUseCase_ExecuteRejectsBlockedWorkingPaperRisk(t *testing.T) 
 		OrganizationID: &orgID,
 	}
 
-	uc := NewArchiveRiskUseCase(repo, &archiveLockChecker{blocked: true})
+	repo.archiveErr = domainerrors.ErrWorkingPaperLocked
+	uc := NewArchiveRiskUseCase(repo)
 	_, err := uc.Execute(context.Background(), ArchiveRiskInput{
 		ID:     repo.byID.ID,
 		Reason: "Tidak relevan",

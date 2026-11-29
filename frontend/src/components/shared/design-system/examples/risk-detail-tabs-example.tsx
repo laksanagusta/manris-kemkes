@@ -45,7 +45,7 @@ const tasks: MitigationTask[] = [
     reportedByName: "Tim logistik",
     mitigationAction: plans[0].action,
     mitigationOwner: plans[0].owner,
-    riskCode: "R-001",
+    riskCode: "MR-0001",
     riskTitle: "Keterlambatan distribusi logistik",
   },
 ];

@@ -8,8 +8,8 @@ import type { Risk } from "@/types/risk";
 
 const exampleRisk = {
   id: "risk-detail-example",
-  riskCode: "R-238",
-  code: "R-238",
+  riskCode: "MR-0238",
+  code: "MR-0238",
   title: "Informasi kedatangan jenazah terlambat atau tidak lengkap",
   description: "",
   category: "operasional",

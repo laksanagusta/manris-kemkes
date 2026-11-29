@@ -3,15 +3,14 @@
 import { useState } from "react";
 import { RiskScoreHeatmapModal, RiskScorePickerTrigger } from "@/components/shared/design-system";
 
-export function RiskScoreCardExample() {
-  const [selection, setSelection] = useState({ probability: 0, impact: 0 });
+export function RiskScorePickerExample() {
+  const [selection, setSelection] = useState({ probability: 5, impact: 5 });
   const [open, setOpen] = useState(false);
 
   return (
     <>
       <RiskScorePickerTrigger
         title="Skor Risiko"
-        presentation="card"
         {...selection}
         onClick={() => setOpen(true)}
       />

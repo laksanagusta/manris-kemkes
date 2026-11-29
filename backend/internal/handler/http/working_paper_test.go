@@ -103,16 +103,16 @@ func (r *handlerCreateWorkingPaperRepo) Create(_ context.Context, wp *entity.Wor
 func (r *handlerCreateWorkingPaperRepo) GetByID(context.Context, uuid.UUID) (*entity.WorkingPaper, error) {
 	return nil, nil
 }
-func (r *handlerCreateWorkingPaperRepo) List(_ context.Context, orgIDs []uuid.UUID, status, query, assessmentCycle, createdAt string, page, limit int) ([]*entity.WorkingPaper, int, error) {
-	r.listOrgIDs = append([]uuid.UUID(nil), orgIDs...)
-	r.listStatus = status
-	r.listQuery = query
-	r.listAssessmentCycle = assessmentCycle
-	_ = createdAt
-	r.listPage = page
-	r.listLimit = limit
+func (r *handlerCreateWorkingPaperRepo) List(_ context.Context, f repository.WorkingPaperListFilter) ([]*entity.WorkingPaper, int, error) {
+	r.listOrgIDs = append([]uuid.UUID(nil), f.OrgIDs...)
+	r.listStatus = f.Status
+	r.listQuery = f.Query
+	r.listAssessmentCycle = f.AssessmentCycle
+	r.listPage = f.Page
+	r.listLimit = f.Limit
 	return r.listItems, r.listTotal, nil
 }
+
 func (r *handlerCreateWorkingPaperRepo) Update(context.Context, *entity.WorkingPaper) error {
 	return nil
 }
@@ -126,12 +126,7 @@ func (r *handlerCreateWorkingPaperRepo) GetSignatoriesByWorkingPaperID(context.C
 func (r *handlerCreateWorkingPaperRepo) UpdateSignatory(context.Context, *entity.WorkingPaperSignatory) error {
 	return nil
 }
-func (r *handlerCreateWorkingPaperRepo) GetPendingSigningByUserID(context.Context, uuid.UUID, []uuid.UUID) ([]*entity.WorkingPaper, error) {
-	return nil, nil
-}
-func (r *handlerCreateWorkingPaperRepo) CountPendingSigningByUserID(context.Context, uuid.UUID) (int, error) {
-	return 0, nil
-}
+
 func (r *handlerCreateWorkingPaperRepo) HasBlockingDocumentLink(context.Context, uuid.UUID) (bool, error) {
 	return false, nil
 }
@@ -172,7 +167,7 @@ func TestWorkingPaperCreatePassesFullAccessibleOrgScope(t *testing.T) {
 		Weight:         entity.GetBobot(4, 4),
 	}}
 	wpRepo := &handlerCreateWorkingPaperRepo{}
-	handler := NewWorkingPaperHandler(workingpaper.NewWorkingPaperUseCase(wpRepo, riskRepo, nil), wpRepo)
+	handler := NewWorkingPaperHandler(workingpaper.NewWorkingPaperUseCase(wpRepo, riskRepo, nil))
 
 	body, err := json.Marshal(map[string]any{
 		"title":            "KK Semester I",
@@ -230,7 +225,7 @@ func TestWorkingPaperListSupportsDynamicFiltersAndClampsPagination(t *testing.T)
 	orgOne := uuid.New()
 	orgTwo := uuid.New()
 	wpRepo := &handlerCreateWorkingPaperRepo{}
-	handler := NewWorkingPaperHandler(workingpaper.NewWorkingPaperUseCase(wpRepo, nil, nil), wpRepo)
+	handler := NewWorkingPaperHandler(workingpaper.NewWorkingPaperUseCase(wpRepo, nil, nil))
 
 	app := fiber.New()
 	app.Get("/working-papers", func(c *fiber.Ctx) error {

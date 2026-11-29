@@ -60,9 +60,8 @@ test("uses blended gray navigation highlights", () => {
 });
 
 test("preserves Manrisk shell behavior", () => {
-  assert.match(shellSource, /api\s*\.get<\{ Count: number \}>/);
-  assert.match(shellSource, /api\s*\.get<\{ count: number \}>/);
-  assert.match(shellSource, /<AppSidebar inboxBadge=/);
+  assert.match(shellSource, /<AppSidebar \/>/);
+  assert.doesNotMatch(shellSource, /pending-count|inboxBadge/);
   assert.match(sidebarSource, /useAuth\(\)/);
   assert.match(sidebarSource, /user\?\.role === "superadmin"/);
   assert.match(sidebarSource, /isAIFeaturesDisabled\(\)/);

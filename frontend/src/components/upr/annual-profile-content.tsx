@@ -352,12 +352,12 @@ export function AnnualProfileContent({
   );
 
   return (
-    <div className="space-y-3" aria-busy={busy}>
+    <div className="space-y-4" aria-busy={busy}>
       {draft && latestFinal && (
-        <Alert variant="info" className="flex items-center gap-3">
-          <AlertCircle aria-hidden="true" className="shrink-0 translate-y-0" />
-          <AlertDescription className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 leading-5">
-            <span className="min-w-0 flex-1">
+        <Alert variant="info" className="flex items-start gap-3 sm:items-center">
+          <AlertCircle aria-hidden="true" className="shrink-0 translate-y-0 max-sm:mt-0.5" />
+          <AlertDescription className="min-w-0 flex-1 space-y-2 leading-5 sm:flex sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
+            <span className="block min-w-0 flex-1">
               Revisi ini masih draf. Versi {latestFinal.version} adalah profil
               final terakhir, difinalisasi{" "}
               {workflowDate(latestFinal.finalizedAt)}.
@@ -365,6 +365,7 @@ export function AnnualProfileContent({
             <Button
               variant="outline"
               size="sm"
+              className="shrink-0"
               disabled={busy}
               onClick={() => onSelectVersion(latestFinal.id)}
             >
@@ -376,7 +377,7 @@ export function AnnualProfileContent({
       {selected && (
         <Card role="region" aria-label="Ringkasan profil">
           <CardContent>
-            <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-x-6 gap-y-4">
+            <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-4 gap-y-4 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] sm:gap-x-6">
               {profile.code && (
                 <div className="space-y-1">
                   <dt className="text-sm text-secondary-foreground">Kode profil</dt>
@@ -395,9 +396,9 @@ export function AnnualProfileContent({
               {periodWorkspace?.rule && (
                 <div className="min-w-0 space-y-1">
                   <dt className="text-sm text-secondary-foreground">Pemantauan</dt>
-                  <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="min-w-0 wrap-anywhere font-medium">{periodWorkspace.rule.name}</span>
-                    <span className="text-muted-foreground">{year}</span>
+                  <dd className="wrap-anywhere">
+                    <span className="font-medium">{periodWorkspace.rule.name}</span>{" "}
+                    <span className="ms-1 text-muted-foreground">{year}</span>
                   </dd>
                 </div>
               )}
@@ -520,6 +521,7 @@ export function AnnualProfileContent({
             className={`space-y-3 ${periodStyles.memberMonitoringTable}`}
           >
             <DynamicTableFilters
+              className={periodStyles.memberToolbar}
               search={
                 profile.members.length > 0 ? (
                   <CollectionSearchField
@@ -719,8 +721,8 @@ export function AnnualProfileContent({
                             data-animate={periodDisclosure.animate || undefined}
                           >
                             <div className={periodStyles.clip} inert={!periodExpanded}>
-                              <div className="bg-muted/30 p-3">
-                                <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
+                              <div className="bg-muted/30 px-4 py-3">
+                                <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
                                   {memberPeriods.map((period) => (
                                     <RiskMonitoringPeriodCell
                                       key={period.id}

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import styles from "./form-field-pair.module.css";
 
 export function FormFrame({ className, ...props }: ComponentProps<"div">) {
   return (
@@ -32,6 +33,15 @@ export function FormGroup({ className, ...props }: ComponentProps<"div">) {
       className={cn("min-w-0 px-4 py-6 sm:px-5", className)}
       {...props}
     />
+  );
+}
+
+/** Place two Fields side by side with shared heading and control rows. */
+export function FormFieldPair({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.container}>
+      <div className={styles.pair}>{children}</div>
+    </div>
   );
 }
 

@@ -1,13 +1,8 @@
-export { OperatorWorkLayout } from "./layout/operator-work-layout";
-export { OperatorMonitoringPeriod } from "./domain/operator-monitoring-period";
 export { MitigationCollectionTable, treatmentTableColumns, type MitigationTableColumn } from "./collections/mitigation-collection-table";
 export { PillTabsList } from "./collections/pill-tabs";
 export { CollectionColumnPicker, useCollectionColumns } from "./collections/collection-column-picker";
 export { DynamicTableFilters, type TableFilterField, type TableFilterOption } from "./collections/dynamic-table-filters";
-export { OperatorWorkSections } from "./domain/operator-work-sections";
-export { OperatorWorkReportDialog } from "./domain/operator-work-report-dialog";
 export { AccentButton } from "./actions/accent-button";
-export { OperatorWorkList } from "./domain/operator-work-list";
 export { RiskEventNotes } from "./domain/risk-event-notes";
 export { MonitoringEvidence } from "./domain/monitoring-evidence";
 export { ActionButton } from "./actions/action-button";
@@ -36,6 +31,7 @@ export { CollectionNotice } from "./collections/collection-notice";
 export { CollectionPagination } from "./collections/collection-pagination";
 export { shouldShowCollectionPagination } from "./collections/collection-pagination-visibility";
 export { CollectionSearchField } from "./collections/collection-search-field";
+export { CollectionSelectionBar } from "./collections/collection-selection-bar";
 export { CollectionTableCard } from "./collections/collection-table-card";
 export {
   CollectionTableSurface,

@@ -459,15 +459,8 @@ func (r *workingPaperRepository) CreateWithPeriodRoster(ctx context.Context, wp 
 		}
 	}
 
-	sequenceNo, err := nextWPScopeSequence(ctx, tx, wp.OrgID, wp.AssessmentCycle)
-	if err != nil {
-		return fmt.Errorf("reserve working paper sequence: %w", err)
-	}
-	wp.SequenceNo = sequenceNo
-	if wp.ProfileVersionID != nil {
-		wp.Code = fmt.Sprintf("KK-%s-%d", wp.ObservationCutoff, sequenceNo)
-	} else {
-		wp.Code = fmt.Sprintf("KK-%s-%d", wp.AssessmentCycle, sequenceNo)
+	if err := assignNextWorkingPaperSequence(ctx, tx, wp); err != nil {
+		return err
 	}
 
 	if err := tx.QueryRow(ctx, `
@@ -646,18 +639,6 @@ func (r *workingPaperRepository) ListSigningBlockers(ctx context.Context, workin
 		return nil, fmt.Errorf("signing blocker rows: %w", err)
 	}
 	return blockers, nil
-}
-
-func nextWPScopeSequence(ctx context.Context, q workingPaperTx, orgID uuid.UUID, cycle string) (int, error) {
-	var seq int
-	if err := q.QueryRow(ctx, `
-		SELECT COALESCE(MAX(sequence_no), 0) + 1
-		FROM working_papers
-		WHERE org_id = $1
-	`, orgID).Scan(&seq); err != nil {
-		return 0, fmt.Errorf("next working paper sequence: %w", err)
-	}
-	return seq, nil
 }
 
 func (r *workingPaperRepository) PreviewConfiguredProfileRoster(ctx context.Context, org, profile, periodID uuid.UUID, cutoff string) (*entity.WorkingPaperRosterPreview, error) {

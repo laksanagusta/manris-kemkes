@@ -71,7 +71,6 @@ export {
   HelpCircle,
   HelpCircle as HelpCircleIcon,
   History,
-  Inbox,
   InfoCircle as Info,
   InfoCircle as InfoIcon,
   Key as KeyRound,

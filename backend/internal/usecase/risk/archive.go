@@ -2,6 +2,7 @@ package risk
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,13 +16,16 @@ type riskArchiveRepository interface {
 	UpdateArchiveMetadata(ctx context.Context, risk *entity.Risk, actorID uuid.UUID) error
 }
 
-type ArchiveRiskUseCase struct {
-	riskRepo riskArchiveRepository
-	wpRepo   WorkingPaperLockChecker
+type archiveRiskCommandRepository interface {
+	ArchiveRisks(ctx context.Context, ids, orgIDs []uuid.UUID, at time.Time, reason string, actor uuid.UUID) error
 }
 
-func NewArchiveRiskUseCase(riskRepo riskArchiveRepository, wpRepo WorkingPaperLockChecker) *ArchiveRiskUseCase {
-	return &ArchiveRiskUseCase{riskRepo: riskRepo, wpRepo: wpRepo}
+type ArchiveRiskUseCase struct {
+	riskRepo archiveRiskCommandRepository
+}
+
+func NewArchiveRiskUseCase(riskRepo archiveRiskCommandRepository) *ArchiveRiskUseCase {
+	return &ArchiveRiskUseCase{riskRepo: riskRepo}
 }
 
 type ArchiveRiskInput struct {
@@ -36,54 +40,53 @@ type ArchiveRiskOutput struct {
 	ArchivedReason string     `json:"archivedReason"`
 }
 
-func (uc *ArchiveRiskUseCase) Execute(ctx context.Context, input ArchiveRiskInput, orgIDs []uuid.UUID, scope *entity.AccessScope) (*ArchiveRiskOutput, error) {
-	risk, err := uc.riskRepo.GetByID(ctx, input.ID, orgIDs)
-	if err != nil {
-		return nil, errors.ErrRiskNotFound
-	}
+type ArchiveRiskBatchInput struct {
+	IDs    []uuid.UUID `json:"ids"`
+	Reason string      `json:"reason"`
+}
 
-	if err := ensureRiskArchiveWriteAllowed(risk, scope); err != nil {
+func (uc *ArchiveRiskUseCase) ExecuteBatch(ctx context.Context, input ArchiveRiskBatchInput, orgIDs []uuid.UUID, scope *entity.AccessScope) (int, error) {
+	ids, err := validateRiskSelection(input.IDs)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := uc.archive(ctx, ids, orgIDs, input.Reason, "", scope); err != nil {
+		return 0, err
+	}
+	return len(ids), nil
+}
+
+func (uc *ArchiveRiskUseCase) Execute(ctx context.Context, input ArchiveRiskInput, orgIDs []uuid.UUID, scope *entity.AccessScope) (*ArchiveRiskOutput, error) {
+	return uc.archive(ctx, []uuid.UUID{input.ID}, orgIDs, input.Reason, input.Note, scope)
+}
+
+func (uc *ArchiveRiskUseCase) archive(ctx context.Context, ids, orgIDs []uuid.UUID, reason, note string, scope *entity.AccessScope) (*ArchiveRiskOutput, error) {
+	if err := ensureRiskArchiveRole(scope); err != nil {
 		return nil, err
 	}
-
-	if risk.Status != entity.RiskStatusApproved || !risk.IsCurrent {
-		return nil, errors.ErrOnlyApprovedCurrentArchived
-	}
-	if risk.ArchivedAt != nil {
-		return nil, errors.ErrRiskArchived
-	}
-
-	if uc.wpRepo != nil {
-		blocked, err := uc.wpRepo.HasBlockingDocumentLink(ctx, risk.ID)
-		if err != nil {
-			return nil, errors.Wrap(err, "failed to check working paper lock")
+	if !scope.IsGlobal {
+		if scope.OrganizationID == nil || *scope.OrganizationID == uuid.Nil ||
+			(len(orgIDs) > 0 && !slices.Contains(orgIDs, *scope.OrganizationID)) {
+			return nil, errors.ErrForbidden
 		}
-		if blocked {
-			return nil, errors.ErrWorkingPaperLocked
-		}
+		orgIDs = []uuid.UUID{*scope.OrganizationID}
 	}
-
-	reason := strings.TrimSpace(input.Reason)
-	note := strings.TrimSpace(input.Note)
+	reason = strings.TrimSpace(reason)
 	if reason == "" {
 		return nil, errors.ErrArchiveReasonRequired
 	}
-	if note != "" {
-		reason = reason + ": " + note
+	if note = strings.TrimSpace(note); note != "" {
+		reason += ": " + note
 	}
 
 	now := time.Now().UTC()
-	risk.ArchivedAt = &now
-	risk.ArchivedReason = reason
-
-	if err := uc.riskRepo.UpdateArchiveMetadata(ctx, risk, scope.UserID); err != nil {
-		return nil, errors.Wrap(err, "failed to archive risk")
+	if err := uc.riskRepo.ArchiveRisks(ctx, ids, orgIDs, now, reason, scope.UserID); err != nil {
+		return nil, err
 	}
-
 	return &ArchiveRiskOutput{
 		Message:        "Risk archived successfully",
-		ArchivedAt:     risk.ArchivedAt,
-		ArchivedReason: risk.ArchivedReason,
+		ArchivedAt:     &now,
+		ArchivedReason: reason,
 	}, nil
 }
 
@@ -126,13 +129,20 @@ func (uc *RestoreRiskUseCase) Execute(ctx context.Context, input RestoreRiskInpu
 	return &RestoreRiskOutput{Message: "Risk restored successfully"}, nil
 }
 
-func ensureRiskArchiveWriteAllowed(risk *entity.Risk, scope *entity.AccessScope) error {
+func ensureRiskArchiveRole(scope *entity.AccessScope) error {
 	if scope == nil {
 		return errors.ErrForbidden
 	}
 	role := entity.NormalizeRole(scope.Role)
 	if role != entity.RoleSuperAdmin && role != entity.RoleUnit {
 		return errors.ErrForbidden
+	}
+	return nil
+}
+
+func ensureRiskArchiveWriteAllowed(risk *entity.Risk, scope *entity.AccessScope) error {
+	if err := ensureRiskArchiveRole(scope); err != nil {
+		return err
 	}
 	if risk.OrganizationID != nil && !scope.CanWrite(*risk.OrganizationID) {
 		return errors.ErrForbidden

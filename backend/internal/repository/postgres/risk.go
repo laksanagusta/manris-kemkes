@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/manris/backend/internal/domain/entity"
+	domainerrors "github.com/manris/backend/internal/domain/errors"
 	"github.com/manris/backend/internal/domain/repository"
 	"github.com/manris/backend/internal/timeutil"
 	"golang.org/x/sync/errgroup"
@@ -32,7 +33,7 @@ type riskQueryer interface {
 }
 
 // NewRiskRepository creates a new risk repository
-func NewRiskRepository(pool *pgxpool.Pool) repository.RiskRepository {
+func NewRiskRepository(pool *pgxpool.Pool) *riskRepository {
 	return &riskRepository{pool: pool}
 }
 
@@ -488,6 +489,54 @@ func (r *riskRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+func (r *riskRepository) DeleteDrafts(ctx context.Context, ids, orgIDs []uuid.UUID) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin delete risk drafts: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// Lock the selected rows in a consistent order so status and scope stay
+	// valid until deletion, even if another request is finalizing a draft.
+	lockQuery := `SELECT status FROM risks WHERE id = ANY($1::uuid[])`
+	args := []any{uuidArrayToStrings(ids)}
+	if len(orgIDs) > 0 {
+		lockQuery += ` AND organization_id = ANY($2::uuid[])`
+		args = append(args, uuidArrayToStrings(orgIDs))
+	}
+	lockQuery += ` ORDER BY id FOR UPDATE`
+
+	var found, drafts int
+	err = tx.QueryRow(ctx, `
+		SELECT count(*), count(*) FILTER (WHERE status = 'draft')
+		FROM (`+lockQuery+`) AS selected_risks`, args...).Scan(&found, &drafts)
+	if err != nil {
+		return fmt.Errorf("lock selected risk drafts: %w", err)
+	}
+	if found != len(ids) {
+		return domainerrors.ErrRiskNotFound
+	}
+	if drafts != found {
+		return domainerrors.ErrOnlyDraftRisksDeleted
+	}
+
+	result, err := tx.Exec(ctx, `DELETE FROM risks WHERE id = ANY($1::uuid[]) AND status = 'draft'`, args[0])
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return domainerrors.ErrRiskDraftInUse
+		}
+		return fmt.Errorf("delete selected risk drafts: %w", err)
+	}
+	if result.RowsAffected() != int64(found) {
+		return domainerrors.ErrRiskDraftInUse
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit delete risk drafts: %w", err)
+	}
+	return nil
+}
+
 // List retrieves risks with optional filters
 func (r *riskRepository) List(ctx context.Context, orgIDs []uuid.UUID, status string, category string) ([]*entity.Risk, error) {
 	status = normalizeRiskStatusFilter(status)
@@ -641,7 +690,7 @@ func (r *riskRepository) ListRegister(ctx context.Context, filter repository.Ris
 		case "all":
 			// Include active and superseded versions.
 		default: // active is the register default.
-			if filter.Status != entity.RiskStatusDraft {
+			if filter.Status != entity.RiskStatusDraft && filter.AssignedApproverID == uuid.Nil {
 				countQuery += " AND r.is_current = TRUE"
 				dataQuery += " AND r.is_current = TRUE"
 			}
@@ -667,6 +716,17 @@ func (r *riskRepository) ListRegister(ctx context.Context, filter repository.Ris
 		countQuery += clause
 		dataQuery += clause
 		args = append(args, filter.OrgIDs)
+		argIdx++
+	}
+	if filter.AssignedApproverID != uuid.Nil {
+		clause := fmt.Sprintf(` AND EXISTS (
+			SELECT 1 FROM approval_requests approval
+			WHERE approval.entity_id = r.id AND approval.request_type IN ('risk', 'assessment')
+				AND approval.current_status = 'pending' AND approval.current_approver_user_id = $%d
+		)`, argIdx)
+		countQuery += clause
+		dataQuery += clause
+		args = append(args, filter.AssignedApproverID)
 		argIdx++
 	}
 	if filter.Status != "" && filter.Status != "all" && filter.Status != entity.RiskStatusDraft {
@@ -708,11 +768,16 @@ func (r *riskRepository) ListRegister(ctx context.Context, filter repository.Ris
 		argIdx++
 	}
 	if filter.Query != "" {
-		clause := fmt.Sprintf(" AND (COALESCE(r.code, '') ILIKE $%d OR COALESCE(r.title, '') ILIKE $%d OR COALESCE(r.description, '') ILIKE $%d)", argIdx, argIdx, argIdx)
-		countQuery += clause
-		dataQuery += clause
+		match := fmt.Sprintf("COALESCE(r.code, '') ILIKE $%[1]d OR COALESCE(r.title, '') ILIKE $%[1]d OR COALESCE(r.description, '') ILIKE $%[1]d", argIdx)
 		args = append(args, "%"+filter.Query+"%")
 		argIdx++
+		if code := migratedRiskCode(filter.Query); code != "" {
+			match += fmt.Sprintf(" OR r.code = $%d", argIdx)
+			args = append(args, code)
+			argIdx++
+		}
+		countQuery += " AND (" + match + ")"
+		dataQuery += " AND (" + match + ")"
 	}
 
 	var total int
@@ -889,16 +954,10 @@ func (r *riskRepository) ListMitigations(ctx context.Context, orgIDs []uuid.UUID
 	return result, nil
 }
 
-// NextRiskCode generates the next risk code like R-001, R-002, etc.
+// NextRiskCode reserves a code for a new risk family.
 func (r *riskRepository) NextRiskCode(ctx context.Context) (string, error) {
-	var next int64
-	err := r.pool.QueryRow(ctx,
-		`SELECT COALESCE(MAX(substring(code FROM 3)::bigint),0)+1 FROM risks WHERE code ~ '^R-[0-9]{1,18}$'`,
-	).Scan(&next)
-	if err != nil {
-		return "", fmt.Errorf("next risk code: %w", err)
-	}
-	return fmt.Sprintf("R-%03d", next), nil
+	_, code, err := nextTransactionCode(ctx, r.pool, "risk_code_seq", "MR")
+	return code, err
 }
 
 func currentQuarterCycle() string {

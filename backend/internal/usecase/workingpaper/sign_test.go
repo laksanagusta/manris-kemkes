@@ -3,6 +3,7 @@ package workingpaper
 import (
 	"context"
 	"errors"
+	"github.com/manris/backend/internal/domain/repository"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func (r *stubSignWorkingPaperRepo) Create(context.Context, *entity.WorkingPaper)
 func (r *stubSignWorkingPaperRepo) GetByID(context.Context, uuid.UUID) (*entity.WorkingPaper, error) {
 	return nil, nil
 }
-func (r *stubSignWorkingPaperRepo) List(context.Context, []uuid.UUID, string, string, string, string, int, int) ([]*entity.WorkingPaper, int, error) {
+func (r *stubSignWorkingPaperRepo) List(context.Context, repository.WorkingPaperListFilter) ([]*entity.WorkingPaper, int, error) {
 	return nil, 0, nil
 }
 func (r *stubSignWorkingPaperRepo) Update(context.Context, *entity.WorkingPaper) error { return nil }
@@ -38,12 +39,7 @@ func (r *stubSignWorkingPaperRepo) GetSignatoriesByWorkingPaperID(context.Contex
 func (r *stubSignWorkingPaperRepo) UpdateSignatory(context.Context, *entity.WorkingPaperSignatory) error {
 	return nil
 }
-func (r *stubSignWorkingPaperRepo) GetPendingSigningByUserID(context.Context, uuid.UUID, []uuid.UUID) ([]*entity.WorkingPaper, error) {
-	return nil, nil
-}
-func (r *stubSignWorkingPaperRepo) CountPendingSigningByUserID(context.Context, uuid.UUID) (int, error) {
-	return 0, nil
-}
+
 func (r *stubSignWorkingPaperRepo) HasBlockingDocumentLink(context.Context, uuid.UUID) (bool, error) {
 	return false, nil
 }

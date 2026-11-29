@@ -8,12 +8,12 @@ import { canWriteInOrg } from "@/lib/auth-helpers";
 import { riskTransactionKind } from "@/lib/risk-transaction-kind";
 import { RiskTransactionBadge } from "@/components/shared/design-system/domain/risk-transaction-badge";
 import { PropertyLabel, PropertyList } from "@/components/shared/design-system/layout/property-list";
-import { ProfilePeriodDetails, useProfilePeriodWorkspace } from "@/components/upr/bound-profile-period-notice";
+import { useProfilePeriodWorkspace } from "@/components/upr/bound-profile-period-notice";
 import { monitoringObservationDate, monitoringCycleForDate, isValidMonitoringDate, todayMonitoringDate } from "@/lib/monitoring-date";
 import { formatDisplayDate } from "@/lib/display-date";
-import { getWorkReturnLink } from "@/lib/operator-work";
+import { getRiskReturnLink } from "@/lib/risk-return-link";
 
-import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useForm, Controller } from "react-hook-form";
@@ -63,6 +63,7 @@ import { listUsers } from "@/lib/api/users";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { DetailSidePanel } from "@/components/shared/design-system/layout/detail-side-panel";
@@ -357,12 +358,54 @@ function MonitoringHeaderActionsBridge({
   return null;
 }
 
+function ObservationResultPanel({
+  monitoring,
+  title,
+  actions,
+  children,
+}: {
+  monitoring: boolean;
+  title: string;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
+  if (monitoring) {
+    return (
+      <Card className="min-w-0 scroll-mt-28 gap-3">
+        <CardHeader>
+          <h3 className="text-base font-medium leading-snug">{title}</h3>
+        </CardHeader>
+        <CardContent className="flex min-w-0 flex-col gap-6">
+          {children}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <CollapsibleCard.Root appearance="form" className="scroll-mt-28">
+      <CollapsibleCard.Trigger className="flex-wrap hover:bg-transparent sm:px-5">
+        <CollapsibleCard.Header className="min-w-0 flex-1">
+          <CollapsibleCard.Icon />
+          <CollapsibleCard.Title className="overflow-visible whitespace-normal text-base font-medium">
+            {title}
+          </CollapsibleCard.Title>
+        </CollapsibleCard.Header>
+        <CollapsibleCard.Actions className="ms-auto flex-wrap justify-end">{actions}</CollapsibleCard.Actions>
+      </CollapsibleCard.Trigger>
+      <CollapsibleCard.Content>
+        <FormPanel>{children}</FormPanel>
+      </CollapsibleCard.Content>
+    </CollapsibleCard.Root>
+  );
+}
+
 export default function AssessmentFormPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams=useSearchParams();
-  const returnTarget=getWorkReturnLink(searchParams.get("returnTo"));
+  const returnTarget=getRiskReturnLink(searchParams.get("returnTo"));
   const { token, user } = useAuth();
   // The former /risk/assessment route is retained as a URL compatibility
   // alias, but it must use the same monitoring transaction flow. There is no
@@ -1356,6 +1399,8 @@ export default function AssessmentFormPage() {
 
   const isAssessmentLocked = !canManageRisk || draftRisk.status === "final" || monitoringDraft?.status === "superseded";
   const monitoringCycle = monitoringCycleForDate(observedAt) || monitoringDraft?.assessmentCycle || draftRisk.assessmentCycle || "";
+  const monitoringProfilePeriod = profilePeriodWorkspace?.workspace?.periods.find(period => period.id === monitoringDraft?.monitoringPeriodId);
+  const monitoringProfileYear = profilePeriodWorkspace?.workspace?.year || profilePeriodWorkspace?.workspace?.rule?.year;
   const hasFinalResult = isMonitoringRoute && monitoringDraft?.status === "final";
   const sourceScore = monitoringDraft?.sourceNilai ?? sourceRisk.nilai ?? sourceRisk.inherentScore ?? 0;
   const followUpPlans = substanceDraft.mitigations.filter((plan) => plan.action.trim());
@@ -1393,6 +1438,8 @@ export default function AssessmentFormPage() {
       ) : null}
     </div>
   );
+
+  const ObservationGroup = isMonitoringRoute ? "div" : FormGroup;
 
   const monitoringSummary = (
     <DetailSidePanel>
@@ -1482,31 +1529,36 @@ export default function AssessmentFormPage() {
       )}
       {isMonitoringRoute && !isRevision && monitoringDraft?.id && (
         <section aria-labelledby="monitoring-treatment-summary" className="min-w-0 space-y-3">
-          <h2 id="monitoring-treatment-summary" className="text-sm font-medium text-secondary-foreground">Laporan Penanganan</h2>
+          <h2 id="monitoring-treatment-summary" className="text-[12px] font-semibold uppercase tracking-[0.5px] text-tertiary-foreground">Laporan Penanganan</h2>
           {monitoringDraft.status === "draft"
             ? <MitigationStatusTable key={monitoringDraft.id} monitoringId={monitoringDraft.id} />
             : <FinalMonitoringEvidence key={monitoringDraft.id} monitoringId={monitoringDraft.id} />}
         </section>
       )}
       <div className={cn(
-        "grid w-full min-w-0 gap-6 xl:items-start",
-        isMonitoringRoute ? "xl:grid-cols-[minmax(0,1fr)_420px]" : "xl:grid-cols-[minmax(0,1fr)_360px]",
+        "grid w-full min-w-0 xl:items-start",
+        isMonitoringRoute
+          ? "gap-y-3 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-x-5"
+          : "gap-6 xl:grid-cols-[minmax(0,1fr)_360px]",
       )}>
         {isMonitoringRoute && (
-          <aside className="min-w-0 xl:sticky xl:top-6 xl:col-start-2 xl:row-start-1">
+          <h2 className="text-[12px] font-semibold uppercase tracking-[0.5px] text-tertiary-foreground xl:col-span-2">Pemantauan</h2>
+        )}
+        {isMonitoringRoute && (
+          <aside className="min-w-0 xl:sticky xl:top-6 xl:col-start-2 xl:row-start-2">
             <DetailSidePanel>
               <section aria-labelledby="monitoring-properties" className="space-y-3">
                 <h2 id="monitoring-properties" className="text-sm font-semibold text-primary">Properti</h2>
                 <p className="wrap-break-word text-sm text-muted-foreground">{sourceRisk.title}</p>
-                <PropertyList compact className="mt-0">
+                <PropertyList compact className="mt-0 space-y-1">
                   {monitoringDraft && (
                     <div className="flex items-center justify-between gap-4">
-                      <PropertyLabel>Jenis transaksi</PropertyLabel>
+                      <PropertyLabel showIcon={false}>Jenis transaksi</PropertyLabel>
                       <dd className="text-right"><RiskTransactionBadge record={monitoringDraft} /></dd>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-4">
-                    <PropertyLabel>Status</PropertyLabel>
+                    <PropertyLabel showIcon={false}>Status</PropertyLabel>
                     <dd className="text-right">
                       <Badge
                         variant={monitoringDraft?.status === "superseded" ? "secondary" : draftRisk.status === "final" ? "default" : "secondary"}
@@ -1519,29 +1571,41 @@ export default function AssessmentFormPage() {
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4">
-                    <PropertyLabel>Kode risiko</PropertyLabel>
+                    <PropertyLabel showIcon={false}>Kode risiko</PropertyLabel>
                     <dd className="max-w-[60%] break-words text-right font-mono text-foreground">
                       {sourceRisk.code || sourceRisk.riskCode || "—"}
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4">
-                    <PropertyLabel>Versi risiko</PropertyLabel>
+                    <PropertyLabel showIcon={false}>Versi risiko</PropertyLabel>
                     <dd className="text-right font-mono text-foreground">{draftRisk.versionNumber ?? "—"}</dd>
                   </div>
-                  {monitoringCycle ? (
-                    <div className="flex items-center justify-between gap-4">
-                      <PropertyLabel>Periode pemantauan</PropertyLabel>
-                      <dd className="text-right font-mono text-foreground">{monitoringCycle}</dd>
-                    </div>
-                  ) : null}
+                  <div className="flex items-start justify-between gap-4">
+                    <PropertyLabel showIcon={false}>Profil pemantauan</PropertyLabel>
+                    <dd className="min-w-0 max-w-[60%] text-right text-xs text-muted-foreground">
+                      {!profilePeriodWorkspace ? (
+                        <span role="status">Memuat periode profil…</span>
+                      ) : profilePeriodWorkspace.error ? (
+                        <span role="alert" className="text-destructive">Periode gagal dimuat: {profilePeriodWorkspace.error}</span>
+                      ) : profilePeriodWorkspace.workspace ? (
+                        <div className="space-y-0.5 wrap-break-word">
+                          {profilePeriodWorkspace.workspace.version > 0 && (
+                            <p>Profil Risiko Tahunan {monitoringProfileYear} · Versi {profilePeriodWorkspace.workspace.version}</p>
+                          )}
+                          {monitoringProfilePeriod && (
+                            <p className="font-medium text-foreground">{monitoringProfilePeriod.label} · {monitoringProfileYear}</p>
+                          )}
+                        </div>
+                      ) : <span className="text-foreground">—</span>}
+                    </dd>
+                  </div>
                 </PropertyList>
-                <ProfilePeriodDetails loaded={profilePeriodWorkspace} periodId={monitoringDraft?.monitoringPeriodId} showProfileVersion showSubmissionWindow={false} />
               </section>
             </DetailSidePanel>
           </aside>
         )}
         {/* Left Column */}
-        <div className="min-w-0 space-y-6 xl:col-start-1 xl:row-start-1">
+        <div className={cn("min-w-0 space-y-6 xl:col-start-1", isMonitoringRoute ? "xl:row-start-2" : "xl:row-start-1")}>
           {!isMonitoringRoute ? (
             <ProfilRisikoCard
               risk={sourceRisk}
@@ -1550,198 +1614,185 @@ export default function AssessmentFormPage() {
             />
           ) : null}
 
-          <div className="space-y-6">
-            <CollapsibleCard.Root appearance="form" className="scroll-mt-28">
-              <CollapsibleCard.Trigger className="flex-wrap hover:bg-transparent sm:px-5">
-                <CollapsibleCard.Header className="min-w-0 flex-1">
-                  <CollapsibleCard.Icon />
-                  <CollapsibleCard.Title className="overflow-visible whitespace-normal text-base font-medium">
-                    {isRevision ? "Penilaian hasil revisi" : "Hasil Pemantauan"}
-                  </CollapsibleCard.Title>
-                </CollapsibleCard.Header>
-                {!isMonitoringRoute && (
-                  <CollapsibleCard.Actions className="ms-auto flex-wrap justify-end">
-                    {monitoringHeaderBadges}
-                  </CollapsibleCard.Actions>
+          <div className={isMonitoringRoute ? "space-y-4" : "space-y-6"}>
+            <ObservationResultPanel
+              monitoring={isMonitoringRoute}
+              title={isRevision ? "Penilaian hasil revisi" : "Hasil Pemantauan"}
+              actions={monitoringHeaderBadges}
+            >
+              <ObservationGroup className="grid min-w-0 gap-6">
+                {isRevision && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Rencana tindak lanjut</p>
+                    <p className="text-xs text-muted-foreground">
+                      Tinjau tindakan, PIC, dan jadwal pelaksanaan. Perubahan berlaku setelah revisi difinalisasi.
+                    </p>
+                    <MitigationPlanList
+                      items={substanceDraft.mitigations}
+                      onChange={(mitigations) => setSubstanceDraft((current) => ({ ...current, mitigations }))}
+                      disabled={isAssessmentLocked || isSaving}
+                      loadPicOptions={loadPicOptions}
+                      showExecutionSchedule
+                    />
+                  </div>
                 )}
-              </CollapsibleCard.Trigger>
-              <CollapsibleCard.Content>
-                <FormPanel>
-                  <FormGroup className="grid gap-6">
-                    {isRevision && (
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">Rencana tindak lanjut</p>
-                        <p className="text-xs text-muted-foreground">
-                          Tinjau tindakan, PIC, dan jadwal pelaksanaan. Perubahan berlaku setelah revisi difinalisasi.
-                        </p>
-                        <MitigationPlanList
-                          items={substanceDraft.mitigations}
-                          onChange={(mitigations) => setSubstanceDraft((current) => ({ ...current, mitigations }))}
-                          disabled={isAssessmentLocked || isSaving}
-                          loadPicOptions={loadPicOptions}
-                          showExecutionSchedule
-                        />
-                      </div>
+                {(() => {
+                  const mitigations =
+                    draftRisk?.mitigations ??
+                    sourceRisk.mitigations ??
+                    (sourceRisk.mitigation ? [sourceRisk.mitigation] : []);
+                  const mitigationItems: MitigationItem[] = mitigations.map(
+                    (m) => ({
+                      id: m.id,
+                      action: m.action ?? "",
+                      owner: m.owner ?? "",
+                      ownerUserId: m.ownerUserId,
+                      treatmentOwnerId: m.ownerUserId ?? m.treatmentOwnerId,
+                      externalPicId: m.externalPicId,
+                      dueDate: m.dueDate ?? "",
+                      mitigationType:
+                        m.mitigationType ?? "reduce_probability",
+                    }),
+                  );
+
+                  if (isMonitoringRoute) return null;
+
+                  return (
+                    <div className="w-full min-w-0 space-y-2">
+                      <Label className="text-sm font-medium text-foreground">
+                        {mitigationItems.length > 0
+                          ? "Rencana Penanganan (dari versi terakhir yang disetujui)"
+                          : "Rencana Penanganan"}
+                      </Label>
+                      <MitigationTable
+                        items={mitigationItems}
+                      />
+                    </div>
+                  );
+                })()}
+
+                <div className={cn("flex min-w-0 flex-col", isMonitoringRoute ? "gap-3" : "gap-2")}>
+                  <FieldHeading>
+                    <Label htmlFor="risk-score-picker" className="text-sm font-medium">
+                      Skor Risiko Observasi<span className="text-destructive"> *</span>
+                    </Label>
+                    {isMonitoringRoute && (
+                      <p className="leading-4 text-sm text-muted-foreground">
+                        Skor sebelumnya {sourceScoreLabel}.
+                        {!isAssessmentLocked && (scoreReviewed
+                          ? " Skor observasi sudah dikonfirmasi."
+                          : " Konfirmasi skor observasi sebelum finalisasi.")}
+                      </p>
                     )}
-                    {(() => {
-                      const mitigations =
-                        draftRisk?.mitigations ??
-                        sourceRisk.mitigations ??
-                        (sourceRisk.mitigation ? [sourceRisk.mitigation] : []);
-                      const mitigationItems: MitigationItem[] = mitigations.map(
-                        (m) => ({
-                          id: m.id,
-                          action: m.action ?? "",
-                          owner: m.owner ?? "",
-                          ownerUserId: m.ownerUserId,
-                          treatmentOwnerId: m.ownerUserId ?? m.treatmentOwnerId,
-                          externalPicId: m.externalPicId,
-                          dueDate: m.dueDate ?? "",
-                          mitigationType:
-                            m.mitigationType ?? "reduce_probability",
-                        }),
-                      );
-
-                      if (isMonitoringRoute) return null;
-
-                      return (
-                        <div className="w-full min-w-0 space-y-2">
-                          <Label className="text-sm font-medium text-foreground">
-                            {mitigationItems.length > 0
-                              ? "Rencana Penanganan (dari versi terakhir yang disetujui)"
-                              : "Rencana Penanganan"}
-                          </Label>
-                          <MitigationTable
-                            items={mitigationItems}
-                          />
-                        </div>
-                      );
-                    })()}
-
-                    <div className="flex min-w-0 flex-col gap-2">
-                      <FieldHeading>
-                        <Label htmlFor="risk-score-picker" className="text-sm font-medium">
-                          Skor Risiko Observasi<span className="text-destructive"> *</span>
-                        </Label>
-                        {isMonitoringRoute && (
-                          <p className="leading-4 text-sm text-muted-foreground">
-                            Skor sebelumnya {sourceScoreLabel}.
-                            {!isAssessmentLocked && (scoreReviewed
-                              ? " Skor observasi sudah ditetapkan."
-                              : " Skor yang tampil berasal dari draf. Tetapkan skor observasi sebelum finalisasi.")}
-                          </p>
-                        )}
-                      </FieldHeading>
-                      <RiskScorePickerTrigger
-                        id="risk-score-picker"
-                        title="Skor risiko observasi"
-                        presentation="card"
-                        probability={probability}
-                        impact={impact}
-                        onClick={() => setScorePickerOpen(true)}
-                        disabled={isAssessmentLocked || isSaving}
+                  </FieldHeading>
+                  <RiskScorePickerTrigger
+                    id="risk-score-picker"
+                    title="Skor risiko observasi"
+                    className={isMonitoringRoute && isAssessmentLocked ? "border-transparent bg-transparent px-0 disabled:opacity-100" : undefined}
+                    probability={probability}
+                    impact={impact}
+                    onClick={() => setScorePickerOpen(true)}
+                    disabled={isAssessmentLocked || isSaving}
+                    invalid={Boolean(form.formState.errors.probability || form.formState.errors.impact)}
+                    aria-describedby={
+                      form.formState.errors.probability || form.formState.errors.impact
+                        ? "risk-score-error"
+                        : undefined
+                    }
+                  />
+                  {isMonitoringRoute && !isAssessmentLocked && (
+                    <div className="flex flex-wrap gap-2">
+                      <ActionButton type="button" size="sm" disabled={isSaving} onClick={() => {
+                        const previousProbability = monitoringDraft?.sourceProbability ?? sourceRisk.probability;
+                        const previousImpact = monitoringDraft?.sourceImpact ?? sourceRisk.impact;
+                        form.setValue("probability", previousProbability, { shouldDirty: true, shouldValidate: true });
+                        form.setValue("impact", previousImpact, { shouldDirty: true, shouldValidate: true });
+                        setScoreReviewed(true);
+                      }}>Gunakan skor sebelumnya</ActionButton>
+                      {!acceptsPreviousScore && !scoreReviewed && (
+                        <ActionButton type="button" size="sm" disabled={isSaving} onClick={() => {
+                          setScoreReviewed(true);
+                          form.clearErrors(["probability", "impact"]);
+                        }}>Gunakan skor draf</ActionButton>
+                      )}
+                    </div>
+                  )}
+                  <FieldErrorMessage id="risk-score-error">
+                    {form.formState.errors.probability ||
+                    form.formState.errors.impact
+                      ? form.formState.errors.probability?.message ||
+                        form.formState.errors.impact?.message ||
+                        "Probabilitas dan dampak wajib diisi"
+                      : undefined}
+                  </FieldErrorMessage>
+                </div>
+              </ObservationGroup>
+              <ObservationGroup className={cn("grid min-w-0", isMonitoringRoute ? "gap-4" : "gap-6")}>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="change-reason">
+                    {isRevision ? "Alasan revisi" : isMonitoringRoute ? "Alasan penilaian" : "Alasan Perubahan"}
+                  </Label>
+                  <Controller
+                    control={form.control}
+                    name="changeReason"
+                    render={({ field }) => (
+                      <Textarea
+                        {...field}
+                        id="change-reason"
+                        aria-invalid={
+                          form.formState.errors.changeReason ? true : undefined
+                        }
                         aria-describedby={
-                          form.formState.errors.probability || form.formState.errors.impact
-                            ? "risk-score-error"
+                          form.formState.errors.changeReason
+                            ? "change-reason-error"
                             : undefined
                         }
+                        placeholder={isMonitoringRoute ? "Jelaskan data atau pertimbangan yang mendasari skor observasi." : "Jelaskan bukti atau pertimbangan yang mendasari perubahan…"}
+                        className=""
+                        disabled={isAssessmentLocked || isSaving}
                       />
-                      {isMonitoringRoute && !isAssessmentLocked && (
-                        <div className="flex flex-wrap gap-2">
-                          <ActionButton type="button" size="sm" disabled={isSaving} onClick={() => {
-                            const previousProbability = monitoringDraft?.sourceProbability ?? sourceRisk.probability;
-                            const previousImpact = monitoringDraft?.sourceImpact ?? sourceRisk.impact;
-                            form.setValue("probability", previousProbability, { shouldDirty: true, shouldValidate: true });
-                            form.setValue("impact", previousImpact, { shouldDirty: true, shouldValidate: true });
-                            setScoreReviewed(true);
-                          }}>Gunakan skor sebelumnya</ActionButton>
-                          {!acceptsPreviousScore && !scoreReviewed && (
-                            <ActionButton type="button" size="sm" disabled={isSaving} onClick={() => {
-                              setScoreReviewed(true);
-                              form.clearErrors(["probability", "impact"]);
-                            }}>Gunakan skor draf</ActionButton>
-                          )}
-                          <ActionButton type="button" size="sm" disabled={isSaving} onClick={() => setScorePickerOpen(true)}>Ubah probabilitas dan dampak</ActionButton>
-                        </div>
-                      )}
-                      <FieldErrorMessage id="risk-score-error">
-                        {form.formState.errors.probability ||
-                        form.formState.errors.impact
-                          ? form.formState.errors.probability?.message ||
-                            form.formState.errors.impact?.message ||
-                            "Probabilitas dan dampak wajib diisi"
-                          : undefined}
-                      </FieldErrorMessage>
-                    </div>
-                  </FormGroup>
-                  <FormGroup className="grid gap-6">
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor="change-reason">
-                        {isRevision ? "Alasan revisi" : isMonitoringRoute ? "Alasan penilaian" : "Alasan Perubahan"}
-                      </Label>
-                      <Controller
-                        control={form.control}
-                        name="changeReason"
-                        render={({ field }) => (
-                          <Textarea
-                            {...field}
-                            id="change-reason"
-                            aria-invalid={
-                              form.formState.errors.changeReason ? true : undefined
-                            }
-                            aria-describedby={
-                              form.formState.errors.changeReason
-                                ? "change-reason-error"
-                                : undefined
-                            }
-                            placeholder={isMonitoringRoute ? "Jelaskan data atau pertimbangan yang mendasari skor observasi." : "Jelaskan bukti atau pertimbangan yang mendasari perubahan…"}
-                            className=""
-                            disabled={isAssessmentLocked || isSaving}
-                          />
-                        )}
-                      />
-                      <FieldErrorMessage id="change-reason-error">
-                        {form.formState.errors.changeReason
-                          ? form.formState.errors.changeReason.message || "Wajib diisi"
-                          : undefined}
-                      </FieldErrorMessage>
-                    </div>
+                    )}
+                  />
+                  <FieldErrorMessage id="change-reason-error">
+                    {form.formState.errors.changeReason
+                      ? form.formState.errors.changeReason.message || "Wajib diisi"
+                      : undefined}
+                  </FieldErrorMessage>
+                </div>
 
-                    <div className="flex flex-col gap-2">
-                      <Label htmlFor="monitoring-conclusion">
-                        {isMonitoringRoute ? "Simpulan dan tindak lanjut" : "Ringkasan Review / Saran Tindak Lanjut"}
-                      </Label>
-                      <Controller
-                        control={form.control}
-                        name="reviewSummary"
-                        render={({ field }) => (
-                          <Textarea
-                            {...field}
-                            id="monitoring-conclusion"
-                            aria-invalid={
-                              form.formState.errors.reviewSummary ? true : undefined
-                            }
-                            aria-describedby={
-                              form.formState.errors.reviewSummary
-                                ? "monitoring-conclusion-error"
-                                : undefined
-                            }
-                            placeholder={isMonitoringRoute ? "Simpulkan kondisi risiko, efektivitas mitigasi, dan keputusan periode berikutnya..." : "Tuliskan ringkasan dari hasil review dan rekomendasi tindakan..."}
-                            className=""
-                            disabled={isAssessmentLocked || isSaving}
-                          />
-                        )}
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="monitoring-conclusion">
+                    {isMonitoringRoute ? "Simpulan dan tindak lanjut" : "Ringkasan Review / Saran Tindak Lanjut"}
+                  </Label>
+                  <Controller
+                    control={form.control}
+                    name="reviewSummary"
+                    render={({ field }) => (
+                      <Textarea
+                        {...field}
+                        id="monitoring-conclusion"
+                        aria-invalid={
+                          form.formState.errors.reviewSummary ? true : undefined
+                        }
+                        aria-describedby={
+                          form.formState.errors.reviewSummary
+                            ? "monitoring-conclusion-error"
+                            : undefined
+                        }
+                        placeholder={isMonitoringRoute ? "Simpulkan kondisi risiko, efektivitas mitigasi, dan keputusan periode berikutnya..." : "Tuliskan ringkasan dari hasil review dan rekomendasi tindakan..."}
+                        className=""
+                        disabled={isAssessmentLocked || isSaving}
                       />
-                      <FieldErrorMessage id="monitoring-conclusion-error">
-                        {form.formState.errors.reviewSummary
-                          ? form.formState.errors.reviewSummary.message || "Wajib diisi"
-                          : undefined}
-                      </FieldErrorMessage>
-                    </div>
-                  </FormGroup>
-                </FormPanel>
-              </CollapsibleCard.Content>
-            </CollapsibleCard.Root>
+                    )}
+                  />
+                  <FieldErrorMessage id="monitoring-conclusion-error">
+                    {form.formState.errors.reviewSummary
+                      ? form.formState.errors.reviewSummary.message || "Wajib diisi"
+                      : undefined}
+                  </FieldErrorMessage>
+                </div>
+              </ObservationGroup>
+            </ObservationResultPanel>
 
             {(!isMonitoringRoute || isRevision) && <CollapsibleCard.Root
               appearance="form"

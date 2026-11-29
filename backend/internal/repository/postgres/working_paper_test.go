@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,7 +154,7 @@ func TestWorkingPaperRiskQueryUsesSourceRiskNextReviewDateForSchedule(t *testing
 	}
 }
 
-func TestWorkingPaperRepositoryCreateAssignsSequenceCodePerOrganization(t *testing.T) {
+func TestWorkingPaperRepositoryCreateAssignsSequenceCodeAcrossOrganizations(t *testing.T) {
 	pool := setupWorkingPaperPool(t)
 	repo := NewWorkingPaperRepository(pool)
 	ctx := context.Background()
@@ -224,18 +225,16 @@ func TestWorkingPaperRepositoryCreateAssignsSequenceCodePerOrganization(t *testi
 	if err != nil {
 		t.Fatalf("GetByID firstA: %v", err)
 	}
-	if gotA.SequenceNo != 1 || gotA.Code != "WP-0001" {
-		t.Fatalf("gotA sequence/code = %d/%q, want 1/WP-0001", gotA.SequenceNo, gotA.Code)
+	if gotA.SequenceNo != firstA.SequenceNo || gotA.Code != firstA.Code {
+		t.Fatalf("retrieved sequence/code = %d/%q, want %d/%q", gotA.SequenceNo, gotA.Code, firstA.SequenceNo, firstA.Code)
 	}
-
-	if firstA.SequenceNo != 1 || firstA.Code != "WP-0001" {
-		t.Fatalf("firstA sequence/code = %d/%q, want 1/WP-0001", firstA.SequenceNo, firstA.Code)
+	if firstA.SequenceNo < 1 || firstA.SequenceNo >= secondA.SequenceNo || secondA.SequenceNo >= firstB.SequenceNo {
+		t.Fatalf("expected increasing sequence across organizations, got %d, %d, %d", firstA.SequenceNo, secondA.SequenceNo, firstB.SequenceNo)
 	}
-	if secondA.SequenceNo != 2 || secondA.Code != "WP-0002" {
-		t.Fatalf("secondA sequence/code = %d/%q, want 2/WP-0002", secondA.SequenceNo, secondA.Code)
-	}
-	if firstB.SequenceNo != 1 || firstB.Code != "WP-0001" {
-		t.Fatalf("firstB sequence/code = %d/%q, want 1/WP-0001", firstB.SequenceNo, firstB.Code)
+	for _, paper := range []*entity.WorkingPaper{firstA, secondA, firstB} {
+		if paper.Code != fmt.Sprintf("KK-%04d", paper.SequenceNo) {
+			t.Fatalf("unexpected working paper sequence/code: %d/%q", paper.SequenceNo, paper.Code)
+		}
 	}
 }
 

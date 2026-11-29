@@ -73,7 +73,6 @@ export const mainMenuItems: MainMenuGroup[] = [
         icon: "ClipboardCheck",
         matchHrefs: ["/evaluations"],
       },
-      { label: "Tanda tangan", href: "/inbox", icon: "FileSignature" },
       { label: "Laporan Risiko", href: "/reports", icon: "PieChart09" },
       { label: "Laporan", href: "/laporan", icon: "FileText", matchHrefs: ["/laporan"] },
     ],
@@ -135,10 +134,8 @@ export function getBreadcrumbItems(
   const riskParent = parentBreadcrumb("Risiko", "/risk/register");
 
   if (route === "/overview") return [{ label: "Dashboard" }];
-  if (route === "/work") return [{ label: "To-Do" }];
   if (route === "/account") return [{ label: "Akun" }];
   if (route === "/design-system") return [{ label: "Design System" }];
-  if (route === "/inbox") return [{ label: "Persetujuan & TTE" }];
   if (route === "/agent") return [{ label: "Agent" }];
   if (route.startsWith("/agent/")) return detailBreadcrumb(parentBreadcrumb("Agent", "/agent"), dynamicLabel ?? "Percakapan");
 
@@ -293,7 +290,6 @@ export const breadcrumbMap: Record<string, string> = {
   "/agent": "Agent",
   "/overview": "Dashboard",
   "/design-system": "Design System",
-  "/inbox": "Persetujuan",
   "/panduan": "Panduan",
   "/panduan/risiko": "Panduan",
   "/compliance": "Compliance",
@@ -407,10 +403,6 @@ export const appPageMeta: Record<string, AppPageMeta> = {
   "/evaluations/new": {
     title: "Buat Evaluasi",
     subtitle: "Siapkan evaluasi untuk menilai perkembangan risiko.",
-  },
-  "/inbox": {
-    title: "Persetujuan & TTE",
-    subtitle: "Tinjau pengajuan dan selesaikan proses persetujuan.",
   },
   "/intelligence/minutes": {
     title: "MoM",

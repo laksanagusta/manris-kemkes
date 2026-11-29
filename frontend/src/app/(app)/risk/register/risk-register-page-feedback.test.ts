@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const page = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
+const lifecycleDialog = readFileSync(new URL("./_components/risk-lifecycle-dialog.tsx", import.meta.url), "utf8");
 const riskFormPage = readFileSync(
   new URL("./new/page.tsx", import.meta.url),
   "utf8",
@@ -77,23 +78,9 @@ test("risk register titles use medium-weight detail links", () => {
   );
 });
 
-test("risk archive confirmation separates title and code hierarchy", () => {
-  const archiveDialogStart = page.indexOf(
-    '<DialogTitle>Arsipkan Risiko?</DialogTitle>',
-  );
-  const archiveDialog = page.slice(
-    archiveDialogStart,
-    page.indexOf("</DialogContent>", archiveDialogStart),
-  );
-
-  assert.match(
-    archiveDialog,
-    /<p className="text-sm font-medium text-foreground">\s*\{riskToArchive\?\.title \|\| "Tanpa judul"\}\s*<\/p>/,
-  );
-  assert.match(
-    archiveDialog,
-    /<p className="font-mono text-xs text-tertiary-foreground">\s*\{riskToArchive\?\.code \|\| riskToArchive\?\.id\}\s*<\/p>/,
-  );
+test("risk lifecycle confirmation separates title and code hierarchy", () => {
+  assert.match(lifecycleDialog, /<p className="font-medium">\{risk.title \|\| "Tanpa judul"\}/);
+  assert.match(lifecycleDialog, /<p className="text-xs text-muted-foreground">\{risk.code \|\| risk.id\}/);
 });
 
 test("risk form context card uses the shared default border shadow", () => {
@@ -394,27 +381,17 @@ test("active register surfaces use shared design-system components", () => {
   assert.match(page, /<CollectionDialogCancel/);
 });
 
-test("risk archive modal uses the shared modal action contract", () => {
-  assert.match(
-    page,
-    /<DialogContent className="max-w-lg no-scrollbar" showCloseButton=\{false\}>/,
-  );
-  assert.match(
-    page,
-    /<AccentButton[\s\S]*?onClick=\{handleArchiveRisk\}[\s\S]*?>\s*Arsipkan\s*<\/AccentButton>/,
-  );
-  assert.doesNotMatch(page, /bg-accent p-3 ring-1 ring-inset ring-border/);
+test("risk lifecycle modal uses the shared compact action layout", () => {
+  assert.match(page, /<RiskLifecycleDialog/);
+  assert.match(lifecycleDialog, /data-dialog-layout="compact-confirmation"/);
+  assert.match(lifecycleDialog, /<AccentButton type="submit"/);
+  assert.match(lifecycleDialog, /<CollectionDialogCancel type="button"/);
 });
 
 test("draft deletion dialog uses a plain summary and solid destructive action", () => {
-  const deleteDialog = page.slice(
-    page.indexOf("open={!!riskToDeleteDraft}"),
-    page.indexOf("</Dialog>", page.indexOf("open={!!riskToDeleteDraft}")),
-  );
-
-  assert.doesNotMatch(deleteDialog, /rounded-lg|bg-muted|ring-1 ring-inset/);
-  assert.match(deleteDialog, /<DestructiveButton[\s\S]*>\s*Hapus\s*<\/DestructiveButton>/);
-  assert.doesNotMatch(deleteDialog, /Trash2|icon=/);
+  assert.match(lifecycleDialog, /<ConfirmationConsequences variant="plain"/);
+  assert.match(lifecycleDialog, /<DestructiveButton type="submit"/);
+  assert.doesNotMatch(lifecycleDialog, /Trash2|icon=/);
 });
 
 test("destructive actions use the approved red token", () => {

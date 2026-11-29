@@ -1,183 +1,92 @@
 "use client";
 
-import { DetailLoadingSkeleton, PageLoadingSkeleton } from "@/components/shared/design-system/feedback/loading-skeleton";
-import { ConfirmationConsequences } from "@/components/shared/design-system/actions/confirmation-consequences";
-import { createDisplayDateFormatter } from "@/lib/display-date";
-
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { CollectionErrorState, CollectionPageHeader, PageStack } from "@/components/shared/design-system";
+import { DetailLoadingSkeleton, PageLoadingSkeleton } from "@/components/shared/design-system/feedback/loading-skeleton";
+import { RiskEventMapping } from "@/components/shared/risk-event-mapping";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
 import { getRiskEvent, linkRiskEvent } from "@/lib/api/risk-events";
-import { getStatusBadgeClassName } from "@/lib/badge-variant";
-import type { RiskEvent, RiskEventSeverity } from "@/types/risk-event";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
-import {
-  AccentButton, ActionButton, AlertDialog, AlertDialogAction, AlertDialogCancel,
-  AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
-  AlertDialogTitle, Card, CardContent, CardHeader, CardTitle, CollectionErrorState,
-  CollectionPageHeader, Dialog,
-  DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, InsetList, InsetListItem, PageStack, WarningCard,
-} from "@/components/shared/design-system";
-import { Link2, Lock, Search } from "@/components/shared/icons";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { canWriteInOrg } from "@/lib/auth-helpers";
+import type { RiskEvent, RiskEventRiskLink } from "@/types/risk-event";
 
-import { RiskEventSourceCard } from "@/components/shared/risk-event-source-card";
-
-type RiskOption = { id: string; code?: string; title: string; organizationId?: string };
-const severityLabels: Record<RiskEventSeverity, string> = { low: "Rendah", medium: "Sedang", high: "Tinggi", extreme: "Ekstrem" };
-const impactLabels: Record<string, string> = { operational: "Operasional", service: "Layanan", financial: "Keuangan", health_safety: "Kesehatan/keselamatan", reputation: "Reputasi", compliance: "Kepatuhan", other: "Lainnya" };
-
-function formatOccurredAt(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return createDisplayDateFormatter("id-ID", {
-    dateStyle: "medium",
-    timeZone: "Asia/Jakarta",
-  }).format(date);
-}
+type RiskOption = Omit<RiskEventRiskLink, "code"> & { code?: string; organizationId?: string };
 
 export default function RiskEventDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { token } = useAuth();
-  const [item, setItem] = useState<RiskEvent | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [risks, setRisks] = useState<RiskOption[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [query, setQuery] = useState("");
-  const [saving, setSaving] = useState(false);
+  return <RiskEventDetail key={id} id={id} />;
+}
 
-  const load = useCallback(async () => {
-    if (!token || !id) return;
-    setLoading(true); setError("");
-    try { setItem(await getRiskEvent(token, id)); }
-    catch { setError("Tidak dapat memuat kejadian risiko. Coba lagi."); }
-    finally { setLoading(false); }
-  }, [id, token]);
-  useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (!dialogOpen || !token) return; api.get<RiskOption[]>("/risks", token).then(setRisks).catch(() => toast.error("Daftar risiko gagal dimuat.")); }, [dialogOpen, token]);
+function RiskEventDetail({ id }: { id: string }) {
+  const { token, user } = useAuth();
+  const [item, setItem] = useState<RiskEvent>();
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [catalog, setCatalog] = useState<RiskEventRiskLink[]>();
+  const [catalogError, setCatalogError] = useState(false);
+  const [reloadCatalog, setReloadCatalog] = useState(0);
 
-  const available = useMemo(() => {
-    const linked = new Set(item?.linkedRisks.map((risk) => risk.id) ?? []);
-    const normalized = query.trim().toLowerCase();
-    return risks.filter((risk) => risk.organizationId === item?.organizationId && !linked.has(risk.id) && (!normalized || `${risk.code ?? ""} ${risk.title}`.toLowerCase().includes(normalized))).slice(0, 12);
-  }, [item, query, risks]);
-  const saveLinks = async () => {
-    if (!token || !item) return;
-    setSaving(true);
-    try { const updated = await linkRiskEvent(token, item.id, selected); setItem(updated); setDialogOpen(false); setConfirmOpen(false); setSelected([]); toast.success("Risiko berhasil ditautkan secara permanen."); }
-    catch (reason) { toast.error(reason instanceof Error ? reason.message : "Risiko gagal ditautkan."); }
-    finally { setSaving(false); }
-  };
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    void getRiskEvent(token, id).then(
+      (event) => { if (active) setItem(event); },
+      () => { if (active) setLoadError(true); }
+    );
+    return () => { active = false; };
+  }, [id, reload, token]);
 
-  if (loading) return <PageLoadingSkeleton><DetailLoadingSkeleton message="Memuat detail kejadian…" /></PageLoadingSkeleton>;
-  if (error) return <PageStack><CollectionErrorState title="Tidak dapat memuat kejadian risiko" message={error} onReload={() => void load()} /></PageStack>;
-  if (!item) return <PageStack><CollectionErrorState title="Kejadian tidak ditemukan" message="Data kejadian tidak tersedia." onReload={() => void load()} /></PageStack>;
+  const organizationId = item?.organizationId;
+  const canLink = !!organizationId && canWriteInOrg(user, organizationId);
+  useEffect(() => {
+    if (!canLink || !token || !organizationId) return;
+    const controller = new AbortController();
+    void api.get<RiskOption[]>(`/risks?org_id=${encodeURIComponent(organizationId)}`, token, { signal: controller.signal })
+      .then((risks) => {
+        if (controller.signal.aborted) return;
+        setCatalog(risks
+          .filter((risk) => risk.organizationId === organizationId)
+          .map(({ id, code, title }) => ({ id, code: code ?? "", title })));
+      })
+      .catch(() => { if (!controller.signal.aborted) setCatalogError(true); });
+    return () => { controller.abort(); };
+  }, [canLink, organizationId, reloadCatalog, token]);
+
+  if (loadError) {
+    return (
+      <PageStack>
+        <CollectionErrorState title="Tidak dapat memuat kejadian risiko" message="Coba muat ulang detail kejadian." onReload={() => {
+          setLoadError(false);
+          setReload((value) => value + 1);
+        }} />
+      </PageStack>
+    );
+  }
+  if (!item) {
+    return <PageLoadingSkeleton><DetailLoadingSkeleton message="Memuat detail kejadian…" /></PageLoadingSkeleton>;
+  }
 
   return (
     <PageStack>
-      <CollectionPageHeader title="" actionsPlacement="top" actions={<ActionButton variant="outline" icon={<Link2 className="size-3.5" />} onClick={() => setDialogOpen(true)}>Tautkan risiko</ActionButton>} />
-      <WarningCard title="Record terkunci" description="Data kejadian tetap tersimpan. Tautkan risiko bila diperlukan." action={<Lock className="size-4" />} />
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="space-y-5">
-          <RiskEventSourceCard name={item.sourceDocumentName} sources={item.sourceRefs} />
-          <Card><CardHeader><CardTitle className="text-[14px]">Informasi utama</CardTitle></CardHeader><CardContent><dl><div className="grid gap-8 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-[14px] text-muted-foreground">Tanggal kejadian</dt><dd className="text-sm text-foreground"><span data-date-time="">{formatOccurredAt(item.occurredAt)}</span></dd></div><div className="grid gap-8 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-[14px] text-muted-foreground">Tingkat kejadian</dt><dd className="text-sm"><Badge variant={item.severity === "low" || item.severity === "medium" ? "default" : "destructive"} className={getStatusBadgeClassName(item.severity)}>{severityLabels[item.severity]}</Badge></dd></div><div className="grid gap-8 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-[14px] text-muted-foreground">Dicatat oleh</dt><dd className="text-sm text-foreground">{item.createdByName || "-"}</dd></div>{[["Apa yang terjadi", item.description], ["Jenis dampak", item.impactTypes.map((impact) => impact === "other" && item.otherImpactType ? item.otherImpactType : impactLabels[impact] || impact).join(", ")]].map(([label,value]) => <div key={label} className="grid gap-8 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-[14px] text-muted-foreground">{label}</dt><dd className="text-sm text-foreground">{value}</dd></div>)}</dl></CardContent></Card>
-          {item.financialLossKnown !== undefined ? <Card><CardHeader><CardTitle className="text-[14px]">Kerugian keuangan</CardTitle></CardHeader><CardContent><dl>{item.financialLossKnown !== undefined ? <div className="grid gap-8 py-2 sm:grid-cols-[160px_1fr]"><dt className="text-[14px] text-muted-foreground">Kerugian keuangan</dt><dd className="text-sm">{item.financialLossKnown && item.financialLoss !== undefined ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(item.financialLoss) : "Belum diketahui"}</dd></div> : null}</dl></CardContent></Card> : null}
-        </div>
-        <Card className="self-start">
-          <CardHeader><CardTitle className="text-[14px]">Ringkasan</CardTitle></CardHeader>
-          <CardContent className="space-y-5">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Risiko terkait</p>
-              {item.linkedRisks.length ? (
-                <InsetList className="mt-2" aria-label="Risiko terkait">
-                  {item.linkedRisks.map((risk) => (
-                    <InsetListItem key={risk.id}>
-                      <p className="font-mono text-xs text-tertiary-foreground">{risk.code}</p>
-                      <p className="mt-1 text-xs text-secondary-foreground">{risk.title}</p>
-                    </InsetListItem>
-                  ))}
-                </InsetList>
-              ) : <div className="mt-2"><Badge variant="secondary">Belum dipetakan</Badge></div>}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Tautkan risiko</DialogTitle>
-            <DialogDescription>
-              Pilih risiko yang akan dikaitkan dengan kejadian ini.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <InputGroup>
-              <InputGroupAddon>
-                <Search aria-hidden="true" />
-              </InputGroupAddon>
-              <InputGroupInput
-                aria-label="Cari kode atau nama risiko"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Cari kode atau nama risiko"
-              />
-            </InputGroup>
-            <div className="max-h-72 overflow-y-auto">
-              <FieldGroup className="gap-1">
-                {available.map((risk) => (
-                  <FieldLabel key={risk.id}>
-                    <Field orientation="horizontal" className="items-start gap-3">
-                      <Checkbox
-                        checked={selected.includes(risk.id)}
-                        onCheckedChange={() =>
-                          setSelected((current) =>
-                            current.includes(risk.id)
-                              ? current.filter((id) => id !== risk.id)
-                              : [...current, risk.id],
-                          )
-                        }
-                      />
-                      <span className="min-w-0">
-                        <span className="block font-mono text-xs leading-4 text-muted-foreground">
-                          {risk.code || "Tanpa kode"}
-                        </span>
-                        <span className="mt-0.5 block text-sm text-foreground">
-                          {risk.title}
-                        </span>
-                      </span>
-                    </Field>
-                  </FieldLabel>
-                ))}
-              </FieldGroup>
-            </div>
-          </div>
-          <DialogFooter>
-            <ActionButton variant="outline" onClick={() => setDialogOpen(false)}>
-              Batal
-            </ActionButton>
-            <AccentButton
-              disabled={!selected.length}
-              onClick={() => setConfirmOpen(true)}
-            >
-              Lanjutkan
-            </AccentButton>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Tautkan secara permanen?</AlertDialogTitle><AlertDialogDescription>Periksa pilihan risiko sebelum menyimpan hubungan.</AlertDialogDescription></AlertDialogHeader>
-          <ConfirmationConsequences>
-            Hubungan risiko yang disimpan tidak dapat dihapus. Pastikan pilihan sudah tepat.
-          </ConfirmationConsequences><AlertDialogFooter><AlertDialogCancel disabled={saving}>Kembali</AlertDialogCancel><AlertDialogAction disabled={saving} onClick={(event) => { event.preventDefault(); void saveLinks(); }}>{saving ? "Menyimpan…" : "Tautkan risiko"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+      <CollectionPageHeader title="Detail Kejadian Risiko" showTitle subtitle={item.code} showSubtitle />
+      <RiskEventMapping
+        event={item}
+        candidates={catalog}
+        loading={canLink && !catalog && !catalogError}
+        candidatesError={catalogError ? "Daftar risiko gagal dimuat." : undefined}
+        onReloadCandidates={() => {
+          setCatalogError(false);
+          setReloadCatalog((value) => value + 1);
+        }}
+        onLink={canLink && token ? async (ids) => {
+          const updated = await linkRiskEvent(token, item.id, ids);
+          setItem(updated);
+          toast.success("Risiko berhasil ditautkan.");
+        } : undefined}
+      />
     </PageStack>
   );
 }

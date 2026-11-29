@@ -2,6 +2,7 @@ package workingpaper
 
 import (
 	"context"
+	"github.com/manris/backend/internal/domain/repository"
 	"testing"
 
 	"github.com/google/uuid"
@@ -26,7 +27,7 @@ func (r *fakeRosterWPRepo) Create(context.Context, *entity.WorkingPaper) error {
 func (r *fakeRosterWPRepo) GetByID(context.Context, uuid.UUID) (*entity.WorkingPaper, error) {
 	return nil, nil
 }
-func (r *fakeRosterWPRepo) List(context.Context, []uuid.UUID, string, string, string, string, int, int) ([]*entity.WorkingPaper, int, error) {
+func (r *fakeRosterWPRepo) List(context.Context, repository.WorkingPaperListFilter) ([]*entity.WorkingPaper, int, error) {
 	return nil, 0, nil
 }
 func (r *fakeRosterWPRepo) Update(context.Context, *entity.WorkingPaper) error { return nil }
@@ -40,12 +41,7 @@ func (r *fakeRosterWPRepo) GetSignatoriesByWorkingPaperID(context.Context, uuid.
 func (r *fakeRosterWPRepo) UpdateSignatory(context.Context, *entity.WorkingPaperSignatory) error {
 	return nil
 }
-func (r *fakeRosterWPRepo) GetPendingSigningByUserID(context.Context, uuid.UUID, []uuid.UUID) ([]*entity.WorkingPaper, error) {
-	return nil, nil
-}
-func (r *fakeRosterWPRepo) CountPendingSigningByUserID(context.Context, uuid.UUID) (int, error) {
-	return 0, nil
-}
+
 func (r *fakeRosterWPRepo) HasBlockingDocumentLink(context.Context, uuid.UUID) (bool, error) {
 	return false, nil
 }

@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "@/components/shared/icons";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   Drawer,
   DrawerBody,
@@ -15,7 +16,7 @@ import {
   DrawerTitle,
 } from "./app-drawer";
 import { ActionButton } from "./design-system/actions/action-button";
-import { InsetList, InsetListItem } from "./design-system/layout/inset-list";
+import { InsetList, InsetListItem, numberedInsetListActionClass } from "./design-system/layout/inset-list";
 import type { EditableItem } from "./editable-items-table";
 
 type EditableInsetItemsProps = {
@@ -28,6 +29,7 @@ type EditableInsetItemsProps = {
   disabled?: boolean;
   invalid?: boolean;
   itemErrors?: Array<string | undefined>;
+  numbered?: boolean;
   "aria-describedby"?: string;
 };
 
@@ -41,6 +43,7 @@ export function EditableInsetItems({
   disabled,
   invalid,
   itemErrors,
+  numbered,
   "aria-describedby": ariaDescribedBy,
 }: EditableInsetItemsProps) {
   const fieldId = useId();
@@ -48,6 +51,7 @@ export function EditableInsetItems({
   const [draft, setDraft] = useState<EditableItem | null>(null);
   const itemName = itemLabel.toLowerCase();
   const editing = draft !== null && items.some(item => item.id === draft.id);
+  const rowActionClass = numbered ? numberedInsetListActionClass : undefined;
 
   const save = () => {
     if (!draft || disabled || !draft.text.trim()) return;
@@ -82,17 +86,20 @@ export function EditableInsetItems({
       <InsetList
         aria-label={itemLabel}
         aria-describedby={ariaDescribedBy}
-        className={invalid ? "ring-1 ring-destructive" : undefined}
+        numbered={numbered}
+        className={cn(invalid && "ring-1 ring-destructive")}
       >
         {items.length ? items.map((item, index) => (
           <InsetListItem
             key={item.id}
+            number={numbered ? index + 1 : undefined}
             action={!disabled ? (
               <div className="flex items-center gap-1">
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className={rowActionClass}
                   aria-label={`Edit ${itemName} ${index + 1}`}
                   onClick={event => {
                     triggerRef.current = event.currentTarget;
@@ -105,6 +112,7 @@ export function EditableInsetItems({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
+                  className={rowActionClass}
                   aria-label={`Hapus ${itemName} ${index + 1}`}
                   onClick={() => onChange(items.filter(current => current.id !== item.id))}
                 >
@@ -113,7 +121,10 @@ export function EditableInsetItems({
               </div>
             ) : undefined}
           >
-            <p className="whitespace-pre-wrap wrap-break-word text-sm text-secondary-foreground">
+            <p className={cn(
+              "whitespace-pre-wrap wrap-break-word text-sm",
+              numbered ? "leading-5 text-foreground" : "text-secondary-foreground",
+            )}>
               {item.text.trim() || "Belum diisi"}
             </p>
             {itemErrors?.[index] ? (
@@ -121,7 +132,7 @@ export function EditableInsetItems({
             ) : null}
           </InsetListItem>
         )) : (
-          <InsetListItem>
+          <InsetListItem className={numbered ? "min-h-11 px-2 sm:px-3" : undefined}>
             <p className="text-xs text-tertiary-foreground">{emptyMessage}</p>
           </InsetListItem>
         )}
