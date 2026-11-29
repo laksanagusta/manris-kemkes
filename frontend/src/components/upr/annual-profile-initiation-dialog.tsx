@@ -45,6 +45,8 @@ const assessmentDateFormatter = createDisplayDateFormatter("id-ID", { dateStyle:
 type PickupResult = { key: string; risks: AnnualPickupRisk[]; error?: string };
 
 export function AnnualProfileInitiationDialog({
+  ready,
+  setReady,
   defaultYear,
   versions,
   loadPickup,
@@ -54,6 +56,8 @@ export function AnnualProfileInitiationDialog({
   close,
   restoreFocus,
 }: {
+  ready: boolean;
+  setReady: (ready: boolean) => void;
   defaultYear: number;
   versions: AnnualProfileListVersion[];
   loadPickup: (
@@ -131,6 +135,7 @@ export function AnnualProfileInitiationDialog({
     validYear && !existing && (mode === "register" || Boolean(source));
   const requestKey = `${year}:${sourceProfileId ?? "register"}:${retry}`;
   const preview = result?.key === requestKey && canLoad ? result : null;
+  const initialDataReady = (!loadRules || rulesResult !== null) && (!canLoad || preview !== null);
   const available = preview?.risks ?? [];
   const eligible = available.filter(
     (item): item is AnnualPickupRisk & { id: string } =>
@@ -163,6 +168,10 @@ export function AnnualProfileInitiationDialog({
       cancelled = true;
     };
   }, [canLoad, loadPickup, requestKey, sourceProfileId, year]);
+
+  useEffect(() => {
+    if (!ready && initialDataReady) setReady(true);
+  }, [initialDataReady, ready, setReady]);
 
   useLayoutEffect(() => {
     const modal = modalContentElement;
@@ -228,7 +237,7 @@ export function AnnualProfileInitiationDialog({
       frame = window.requestAnimationFrame(measureAndAnimate);
     };
 
-    scheduleMeasure();
+    measureAndAnimate();
     const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(bodyContent);
     window.addEventListener("resize", scheduleMeasure);
@@ -270,33 +279,35 @@ export function AnnualProfileInitiationDialog({
 
   return (
     <Dialog
-      open
+      open={ready}
       onOpenChange={(open) => {
         if (!open && !submitLock.current) close();
       }}
     >
       <DialogContent
         ref={setModalContentElement}
-        data-dynamic-height="true"
-        className="flex max-h-[min(90dvh,52rem)] flex-col gap-4 overflow-hidden [--dialog-width:var(--container-5xl)]"
+        data-dynamic-height={Boolean(ruleId)}
+        data-dialog-enter="fade"
+        data-dialog-layout="compact-confirmation"
+        className="flex max-h-[min(90dvh,52rem)] flex-col overflow-hidden [--dialog-width:var(--container-5xl)]"
         showCloseButton={!pending}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           restoreFocus();
         }}
       >
-        <DialogHeader className="shrink-0 px-1 pr-10">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Tambah profil risiko tahunan</DialogTitle>
           <DialogDescription>
             Pilih rules pemantauan dan risiko awal. Setelah draf dibuat, selesaikan
             penilaian di detail profil dan tautkan sasaran bila relevan.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-4">
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col gap-3">
           <div
             ref={setModalBodyElement}
             data-slot="modal-body"
-            className="min-h-0 overflow-y-auto px-1 py-1"
+            className="-mx-1 min-h-0 overflow-y-auto px-1 py-1"
           >
             <div ref={setModalBodyContentElement} className="space-y-6">
               <div className="grid w-full gap-6">
@@ -584,15 +595,7 @@ export function AnnualProfileInitiationDialog({
               )}
             </div>
           </div>
-          <DialogFooter className="shrink-0 border-t px-1 pt-4 sm:items-center">
-            {canLoad && preview && !preview.error && (
-              <span
-                role="status"
-                className="text-sm text-muted-foreground tabular-nums sm:mr-auto"
-              >
-                {picked.length} risiko dipilih
-              </span>
-            )}
+          <DialogFooter className="shrink-0">
             <Button
               type="button"
               variant="outline"
@@ -601,25 +604,32 @@ export function AnnualProfileInitiationDialog({
             >
               Batal
             </Button>
-            {existing ? (
-              <Button
-                type="button"
-                disabled={pending}
-                onClick={() => {
-                  const target = existing.draft ?? existing.final;
-                  if (target) openProfile(year, target.id);
-                }}
-              >
-                {existing.draft ? "Lanjutkan draf" : "Buka profil final"}
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                disabled={pending || !canLoad || !picked.length || (Boolean(loadRules) && !selectedRule)}
-              >
-                {pending ? "Membuat draft…" : "Buat draft"}
-              </Button>
-            )}
+            <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
+              {canLoad && preview && !preview.error && (
+                <span role="status" className="text-sm text-muted-foreground tabular-nums">
+                  {picked.length} risiko dipilih
+                </span>
+              )}
+              {existing ? (
+                <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    const target = existing.draft ?? existing.final;
+                    if (target) openProfile(year, target.id);
+                  }}
+                >
+                  {existing.draft ? "Lanjutkan draf" : "Buka profil final"}
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={pending || !canLoad || !picked.length || (Boolean(loadRules) && !selectedRule)}
+                >
+                  {pending ? "Membuat draft…" : "Buat draft"}
+                </Button>
+              )}
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

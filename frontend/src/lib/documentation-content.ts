@@ -289,25 +289,23 @@ export const documentationArticles: DocumentationArticle[] = [
     ],
   },
   {
-    slug: "signatures", title: "Meninjau persetujuan dan TTE", category: "DOKUMEN & PELAPORAN",
-    description: "Tinjau permintaan pada inbox dan selesaikan tanda tangan sesuai urutan serta kewenangan Anda.", access: "Reviewer atau penandatangan yang ditetapkan untuk permintaan tertentu.",
+    slug: "signatures", title: "Persetujuan dan TTE dari detail dokumen", category: "DOKUMEN & PELAPORAN",
+    description: "Tinjau pengajuan risiko dan tanda tangani KK Pemantauan dan Reviu dari halaman detail dokumennya.", access: "Reviewer atau penandatangan yang ditetapkan untuk permintaan tertentu.",
     sections: [
-      { id: "persetujuan-inbox", title: "Tinjau permintaan pada Tanda tangan", steps: [
-        { title: "Buka Tanda tangan", detail: "Gunakan tab Semua atau Persetujuan Saya untuk menemukan permintaan yang terkait dengan Anda." },
-        { title: "Cari atau filter permintaan", detail: "Cari berdasarkan kode, judul, unit, atau nama pemohon. Gunakan tab Disetujui dan Ditolak untuk meninjau riwayat keputusan." },
-        { title: "Buka permintaan dan tinjau dokumen", detail: "Baca materi dan konteks lengkap sebelum memberikan keputusan." },
-        { title: "Setujui atau tolak", detail: "Pilih tindakan yang sesuai pada permintaan. Penolakan atau catatan review memengaruhi status dokumen mengikuti alur permintaan." },
+      { id: "persetujuan-detail", title: "Tinjau persetujuan dari detail risiko", steps: [
+        { title: "Buka risiko yang diajukan", detail: "Pilih risiko dari daftar Risiko atau Pemantauan untuk membuka status dan riwayat pengajuannya." },
+        { title: "Periksa tahap dan catatan", detail: "Panel detail menunjukkan tahap yang sedang berjalan, penanggung jawab aktif, dan riwayat tindakan." },
+        { title: "Berikan keputusan saat giliran Anda", detail: "Pilih Setujui atau Tolak pada panel detail. Catatan keputusan tersimpan bersama riwayat pengajuan." },
       ] },
       { id: "tte-kertas-kerja", title: "Tandatangani KK Pemantauan dan Reviu", steps: [
         { title: "Buka KK Pemantauan dan Reviu pada giliran Anda", detail: "Urutan penandatangan tampil pada timeline. Anda hanya dapat menandatangani ketika menjadi penandatangan aktif." },
         { title: "Periksa isi dan roster", detail: "Bacalah dokumen dan pastikan profil risiko serta pengamatan untuk siklus tersebut sudah final." },
         { title: "Tandatangani", detail: "Pilih tindakan tanda tangan pada halaman dokumen. Setelah tercatat, giliran berpindah ke penandatangan berikutnya." },
-      ], image: { src: "/documentation/screens/tanda-tangan.png", alt: "Halaman Persetujuan dan TTE dari aplikasi Manrisk", caption: "Halaman Persetujuan & TTE dari aplikasi Manrisk saat tidak ada permintaan yang sesuai filter.", width: 1145, height: 760 } },
+      ] },
       { id: "blocker-tte", title: "Jika tindakan TTE belum tersedia", paragraphs: ["Pembuat KK Pemantauan dan Reviu hanya dapat memulai TTE jika semua risiko di roster telah final dan tidak ada pemantauan yang tertinggal. Penandatangan dapat menandatangani setelah proses dimulai, urutannya tiba, dan ia adalah akun penandatangan yang ditunjuk."], note: "TTE KK Pemantauan dan Reviu memiliki urutan dan prasyarat sendiri. Proses ini terpisah dari finalisasi profil risiko." },
       { id: "status-tte", title: "Status permintaan dan penandatangan", fields: [
-        { name: "Persetujuan saya", description: "Permintaan yang menunggu tindakan review dari akun Anda." },
         { name: "Giliran Anda", description: "Anda penandatangan aktif dan dapat meninjau lalu menandatangani." },
-        { name: "Sedang ditinjau", description: "Penandatangan aktif lain sedang bertindak." },
+        { name: "Menunggu giliran", description: "Penandatangan aktif lain menyelesaikan tahap sebelumnya." },
         { name: "Sudah ditandatangani", description: "Tahap TTE tersebut telah selesai dan tercatat." },
       ] },
     ],

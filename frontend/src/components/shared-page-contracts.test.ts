@@ -11,7 +11,6 @@ const pages = {
   riskRegister: readSource("../app/(app)/risk/register/page.tsx"),
   riskMonitoringForm: readSource("../app/(app)/risk/assessment/[id]/page.tsx"),
   workingPapers: readSource("../app/(app)/risk/working-papers/page.tsx"),
-  inbox: readSource("../app/(app)/inbox/page.tsx"),
   mitigation: readSource("../app/(app)/compliance/penanganan/page.tsx"),
   monitoring: readSource("../app/(app)/compliance/monitoring/page.tsx"),
   evaluations: readSource("../app/(app)/evaluations/page.tsx"),
@@ -143,7 +142,7 @@ test("all audited routes use the shared PageStack layout primitive", () => {
 });
 
 test("dashboard-like summaries use the shared MetricGrid", () => {
-  for (const name of ["overview", "inbox", "evaluations"] as const) {
+  for (const name of ["overview", "evaluations"] as const) {
     assert.match(pages[name], /<MetricGrid[\s>]/, `${name} must render MetricGrid`);
   }
 });
@@ -177,7 +176,6 @@ test("collection routes use the shared CollectionToolbar", () => {
   for (const name of [
     "riskRegister",
     "workingPapers",
-    "inbox",
     "evaluations",
   ] as const) {
     assert.match(
@@ -516,21 +514,15 @@ test("sidebar frame uses a trailing divider", () => {
 
 test("sidebar hierarchy prioritizes operations and consolidates administration", () => {
   assert.match(appSidebar, /title: "OPERASIONAL"/);
-  assert.match(
-    appSidebar,
-    /items: \[dashboardNavigation, \.\.\.approvalNavigation\][\s\S]*title: "OPERASIONAL"/,
-  );
+  assert.match(appSidebar, /title: "OPERASIONAL",\s*items: managementRiskNavigation/);
   assert.match(appSidebar, /title: "LAPORAN"[\s\S]*label: "Laporan Risiko"/);
   assert.match(appSidebar, /title: "OTOMASI"/);
   assert.match(appNavigation, /title: "TATA KELOLA RISIKO"/);
   assert.match(
     appNavigation,
-    /label: "Risiko"[\s\S]*icon: "Folder01"[\s\S]*label: "Kejadian Risiko"[\s\S]*icon: "Alert02"[\s\S]*label: "Penanganan"[\s\S]*label: "Pemantauan"[\s\S]*label: "KK Pemantauan dan Reviu"[\s\S]*label: "Tanda tangan"[\s\S]*label: "Laporan Risiko"/,
+    /label: "Risiko"[\s\S]*label: "Kejadian Risiko"[\s\S]*label: "Penanganan"[\s\S]*label: "Pemantauan"[\s\S]*label: "KK Pemantauan dan Reviu"[\s\S]*label: "Evaluasi"[\s\S]*label: "Laporan Risiko"/,
   );
-  assert.match(
-    appNavigation,
-    /label: "Penanganan"[\s\S]*icon: "ClipboardCheck"[\s\S]*label: "Pemantauan"[\s\S]*icon: "MonitorDot"[\s\S]*label: "KK Pemantauan dan Reviu"[\s\S]*icon: "Agreement03"[\s\S]*label: "Tanda tangan"[\s\S]*icon: "FileSignature"/,
-  );
+  assert.doesNotMatch(appNavigation, /Tanda tangan|href: "\/inbox"|href: "\/work"/);
   assert.match(appSidebar, /MonitorDot/);
   assert.match(
     appNavigation,
@@ -548,36 +540,6 @@ test("sidebar hierarchy prioritizes operations and consolidates administration",
   assert.match(appSidebar, /item\.adminOnly \|\| user\?\.role === "superadmin"/);
   assert.doesNotMatch(appSidebar, /settingsMenuGroup/);
   assert.doesNotMatch(appSidebar, /AI & Automation/);
-});
-
-test("sidebar inbox counts render as plain numbers instead of badge pills", () => {
-  assert.doesNotMatch(appSidebar, /import \{ Badge \}/);
-  assert.match(
-    appSidebar,
-    /<span\s+className="relative z-10 ml-auto min-w-4 text-center text-\[11px\] font-normal tabular-nums text-sidebar-foreground\/60 group-data-\[collapsible=icon\]:hidden"\s*>\s*\{displayBadge\}\s*<\/span>/,
-  );
-  assert.doesNotMatch(appSidebar, /bg-sidebar-foreground px-1\.5/);
-});
-
-test("inbox table keeps only the compact approval columns", () => {
-  const tableHeaderSection = pages.inbox.slice(
-    pages.inbox.indexOf("<CollectionTableHeader>"),
-    pages.inbox.indexOf("</CollectionTableHeader>") + "</CollectionTableHeader>".length,
-  );
-
-  assert.deepEqual(
-    [
-      ...tableHeaderSection.matchAll(
-        /<CollectionTableHead[\s\S]*?>\s*([^<]+?)\s*<\/CollectionTableHead>/g,
-      ),
-    ].map(([, label]) => label),
-    ["Kode", "Entitas", "Jenis", "Tanggal", "Status"],
-  );
-  assert.doesNotMatch(tableHeaderSection, /Unit Kerja|Pemohon|Tindakan/);
-  assert.doesNotMatch(
-    pages.inbox,
-    /<ClipboardCheck|Tanda Tangan|Tidak ada aksi/,
-  );
 });
 
 test("the design system documents its canonical component ownership", () => {
@@ -719,7 +681,7 @@ test("risk score selection uses the shared accessible heatmap picker", () => {
   assert.match(riskScoreHeatmapPicker, /Terapkan Skor/);
   assert.match(
     riskScoreHeatmapPicker,
-    /onOpenAutoFocus=\{\(\) => setDraft\(\{ probability, impact \}\)\}/,
+    /onOpenAutoFocus=\{\(\) => \{[\s\S]*?setDraft\(\{ probability, impact \}\)/,
   );
   assert.doesNotMatch(riskRegisterForm, /<RiskScoreHeatmapModal\s+key=/);
   assert.doesNotMatch(riskAssessmentForm, /<RiskScoreHeatmapModal\s+key=/);
@@ -733,13 +695,13 @@ test("risk score selection uses the shared accessible heatmap picker", () => {
   assert.match(riskScoreHeatmapPicker, /font-mono text-base font-semibold tabular-nums/);
   assert.match(
     riskScoreHeatmapPicker,
-    /min-h-11 w-fit max-w-full self-start items-center justify-between/,
+    /min-h-16 w-full max-w-\[620px\]/,
   );
-  assert.doesNotMatch(riskScoreHeatmapPicker, /min-h-11 w-full items-center/);
-  assert.match(
-    riskScoreHeatmapPicker,
-    /text-3xl font-mono font-medium leading-none tracking-tight text-foreground tabular-nums/,
-  );
+  assert.match(riskScoreHeatmapPicker, /onCloseAutoFocus=\{[\s\S]*?previous\.focus\(\)/);
+  assert.match(riskScoreHeatmapPicker, /aria-haspopup="dialog"/);
+  assert.match(riskScoreHeatmapPicker, /text-2xl leading-none font-semibold tabular-nums/);
+  assert.doesNotMatch(riskRegisterForm, /<RiskScorePickerTrigger[^>]*\bpresentation=/);
+  assert.doesNotMatch(riskAssessmentForm, /<RiskScorePickerTrigger[^>]*\bpresentation=/);
   assert.doesNotMatch(riskScoreHeatmapPicker, /P\{probability\} × D\{impact\}/);
   assert.doesNotMatch(riskScoreHeatmapPicker, /text-sm font-medium text-foreground">\{title\}/);
   assert.doesNotMatch(riskScoreHeatmapPicker, /PROBABILITY_LABELS\[probability\]/);

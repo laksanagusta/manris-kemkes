@@ -10,9 +10,6 @@ import (
 // ApprovalRepository defines the interface for approval data access.
 // This interface belongs to the domain layer - implementation is in infrastructure layer.
 type ApprovalRepository interface {
-	// List retrieves approval requests with optional filters and pagination
-	List(ctx context.Context, status string, approverRole string, approverUserID *uuid.UUID, orgIDs []uuid.UUID, page int, limit int) ([]*entity.ApprovalRequest, int, error)
-
 	// FindByID retrieves a single approval request by ID
 	FindByID(ctx context.Context, id uuid.UUID, orgIDs []uuid.UUID) (*entity.ApprovalRequest, error)
 
@@ -35,7 +32,4 @@ type ApprovalRepository interface {
 	GetSteps(ctx context.Context, approvalRequestID uuid.UUID) ([]*entity.ApprovalStep, error)
 	ApproveCurrentStep(ctx context.Context, approvalRequestID uuid.UUID, actorID uuid.UUID, comments string) (*entity.ApprovalStep, *entity.ApprovalStep, error)
 	RejectCurrentStep(ctx context.Context, approvalRequestID uuid.UUID, actorID uuid.UUID, comments string) error
-
-	// GetPendingCount returns the count of pending approval requests for a user/role filter
-	GetPendingCount(ctx context.Context, approverRole string, approverUserID *uuid.UUID, orgIDs []uuid.UUID) (int, error)
 }

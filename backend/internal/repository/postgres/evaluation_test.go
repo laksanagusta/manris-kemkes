@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 
@@ -113,11 +114,8 @@ func TestEvaluationRepositoryCreateCopiesAndReadsSections(t *testing.T) {
 	if got.OrganizationID != orgID {
 		t.Fatalf("OrganizationID = %s, want %s", got.OrganizationID, orgID)
 	}
-	if got.SequenceNo != 1 {
-		t.Fatalf("SequenceNo = %d, want 1", got.SequenceNo)
-	}
-	if got.Code != "EV-0001" {
-		t.Fatalf("Code = %q, want EV-0001", got.Code)
+	if got.SequenceNo < 1 || got.Code != fmt.Sprintf("EV-%04d", got.SequenceNo) {
+		t.Fatalf("unexpected evaluation sequence/code: %d/%q", got.SequenceNo, got.Code)
 	}
 	if got.TemplateName != "Laporan Monitoring & Evaluasi MR - KMK" {
 		t.Fatalf("TemplateName = %q, want KMK template label", got.TemplateName)
@@ -133,7 +131,7 @@ func TestEvaluationRepositoryCreateCopiesAndReadsSections(t *testing.T) {
 	}
 }
 
-func TestEvaluationRepositoryCreateSequencesPerOrganization(t *testing.T) {
+func TestEvaluationRepositoryCreateSequencesAcrossOrganizations(t *testing.T) {
 	pool := setupPool(t)
 	repo := postgres.NewEvaluationRepository(pool)
 	ctx := context.Background()
@@ -169,14 +167,13 @@ func TestEvaluationRepositoryCreateSequencesPerOrganization(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM evaluations WHERE id = $1`, firstB.ID)
 	})
 
-	if firstA.SequenceNo != 1 || firstA.Code != "EV-0001" {
-		t.Fatalf("firstA sequence/code = %d/%q, want 1/EV-0001", firstA.SequenceNo, firstA.Code)
+	if firstA.SequenceNo < 1 || firstA.SequenceNo >= secondA.SequenceNo || secondA.SequenceNo >= firstB.SequenceNo {
+		t.Fatalf("expected increasing sequence across organizations, got %d, %d, %d", firstA.SequenceNo, secondA.SequenceNo, firstB.SequenceNo)
 	}
-	if secondA.SequenceNo != 2 || secondA.Code != "EV-0002" {
-		t.Fatalf("secondA sequence/code = %d/%q, want 2/EV-0002", secondA.SequenceNo, secondA.Code)
-	}
-	if firstB.SequenceNo != 1 || firstB.Code != "EV-0001" {
-		t.Fatalf("firstB sequence/code = %d/%q, want 1/EV-0001", firstB.SequenceNo, firstB.Code)
+	for _, evaluation := range []*entity.Evaluation{firstA, secondA, firstB} {
+		if evaluation.Code != fmt.Sprintf("EV-%04d", evaluation.SequenceNo) {
+			t.Fatalf("unexpected evaluation sequence/code: %d/%q", evaluation.SequenceNo, evaluation.Code)
+		}
 	}
 }
 

@@ -257,12 +257,8 @@ export function MitigationMonitoringPanel() {
     api.get<MitigationTask>(`/mitigation-tasks/${encodeURIComponent(taskId)}`, token).then(task => {
       if (cancelled) return;
       const row: MitigationTaskRow = { ...task, riskCode: task.riskCode || "—", title: task.riskTitle || "—", unit: task.mitigationOwner || "—", mitigationAction: task.mitigationAction || "—" };
-      if (searchParams.get("returnTo") === "/work") {
-        openTaskDetail(row, null);
-      } else {
-        detailTriggerRef.current = null;
-        openReportForm(row);
-      }
+      detailTriggerRef.current = null;
+      openReportForm(row);
       const next = new URLSearchParams(searchParams.toString());
       next.delete("taskId");
       next.delete("returnTo");

@@ -743,22 +743,13 @@ func lockOrganizationForWorkingPaperSequence(ctx context.Context, q workingPaper
 }
 
 func assignNextWorkingPaperSequence(ctx context.Context, q workingPaperTx, wp *entity.WorkingPaper) error {
-	var nextSequence int
-	if err := q.QueryRow(ctx, `
-		SELECT COALESCE(MAX(sequence_no), 0) + 1
-		FROM working_papers
-		WHERE org_id = $1
-	`, wp.OrgID).Scan(&nextSequence); err != nil {
-		return fmt.Errorf("get next working paper sequence: %w", err)
+	number, code, err := nextTransactionCode(ctx, q, "working_paper_code_seq", "KK")
+	if err != nil {
+		return err
 	}
-
-	wp.SequenceNo = nextSequence
-	wp.Code = formatWorkingPaperCode(nextSequence)
+	wp.SequenceNo = int(number)
+	wp.Code = code
 	return nil
-}
-
-func formatWorkingPaperCode(sequenceNo int) string {
-	return fmt.Sprintf("WP-%04d", sequenceNo)
 }
 
 // Create inserts a new working paper and its signatories in a transaction
@@ -812,11 +803,7 @@ func (r *workingPaperRepository) GetByID(ctx context.Context, id uuid.UUID) (*en
 }
 
 // List retrieves working papers with optional filters and pagination
-func (r *workingPaperRepository) List(ctx context.Context, orgIDs []uuid.UUID, status, query, assessmentCycle, createdAt string, page, limit int) ([]*entity.WorkingPaper, int, error) {
-	return r.ListSorted(ctx, orgIDs, status, query, assessmentCycle, createdAt, "", page, limit, "", "")
-}
-
-func (r *workingPaperRepository) ListSorted(ctx context.Context, orgIDs []uuid.UUID, status, query, assessmentCycle, createdAt, observationCutoff string, page, limit int, sortBy, sortOrder string) ([]*entity.WorkingPaper, int, error) {
+func (r *workingPaperRepository) List(ctx context.Context, f repository.WorkingPaperListFilter) ([]*entity.WorkingPaper, int, error) {
 	countQuery := `SELECT COUNT(*) FROM working_papers WHERE 1=1`
 	dataQuery := `SELECT id, sequence_no, code, title, org_id, status, assessment_cycle,
 	                     document_hash, current_signatory_sequence, created_by,
@@ -827,51 +814,64 @@ func (r *workingPaperRepository) ListSorted(ctx context.Context, orgIDs []uuid.U
 	args := []interface{}{}
 	argIdx := 1
 
-	if len(orgIDs) > 0 {
+	if len(f.OrgIDs) > 0 {
 		filter := fmt.Sprintf(" AND org_id = ANY($%d)", argIdx)
 		countQuery += filter
 		dataQuery += filter
-		args = append(args, uuidArrayToStrings(orgIDs))
+		args = append(args, uuidArrayToStrings(f.OrgIDs))
 		argIdx++
 	}
 
-	if status != "" && status != "all" {
+	if f.Status != "" && f.Status != "all" {
 		filter := fmt.Sprintf(" AND status = $%d", argIdx)
 		countQuery += filter
 		dataQuery += filter
-		args = append(args, status)
+		args = append(args, f.Status)
 		argIdx++
 	}
 
-	if query != "" {
+	if f.Query != "" {
 		filter := fmt.Sprintf(" AND (COALESCE(code, '') ILIKE $%d OR COALESCE(title, '') ILIKE $%d)", argIdx, argIdx)
 		countQuery += filter
 		dataQuery += filter
-		args = append(args, "%"+query+"%")
+		args = append(args, "%"+f.Query+"%")
 		argIdx++
 	}
 
-	if assessmentCycle != "" {
+	if f.AssessmentCycle != "" {
 		filter := fmt.Sprintf(" AND assessment_cycle = $%d", argIdx)
 		countQuery += filter
 		dataQuery += filter
-		args = append(args, assessmentCycle)
+		args = append(args, f.AssessmentCycle)
 		argIdx++
 	}
 
-	if createdAt != "" {
+	if f.CreatedAt != "" {
 		filter := fmt.Sprintf(" AND created_at::date = $%d::date", argIdx)
 		countQuery += filter
 		dataQuery += filter
-		args = append(args, createdAt)
+		args = append(args, f.CreatedAt)
 		argIdx++
 	}
 
-	if observationCutoff != "" {
+	if f.ObservationCutoff != "" {
 		filter := fmt.Sprintf(" AND observation_cutoff = $%d::date", argIdx)
 		countQuery += filter
 		dataQuery += filter
-		args = append(args, observationCutoff)
+		args = append(args, f.ObservationCutoff)
+		argIdx++
+	}
+
+	if f.PendingSignerID != uuid.Nil {
+		filter := fmt.Sprintf(` AND status = 'signing' AND EXISTS (
+			SELECT 1 FROM working_paper_signatories signature
+			WHERE signature.working_paper_id = working_papers.id
+				AND signature.sequence_no = working_papers.current_signatory_sequence + 1
+				AND signature.status = 'pending' AND signature.user_id = $%d
+		)`, argIdx)
+		countQuery += filter
+		dataQuery += filter
+		args = append(args, f.PendingSignerID)
 		argIdx++
 	}
 
@@ -880,10 +880,10 @@ func (r *workingPaperRepository) ListSorted(ctx context.Context, orgIDs []uuid.U
 		return nil, 0, fmt.Errorf("list working papers count: %w", err)
 	}
 
-	offset := (page - 1) * limit
-	dataQuery += " ORDER BY " + collectionOrderBy(sortBy, sortOrder, "created_at", "id", map[string]string{"created_at": "created_at", "title": "title", "assessment_cycle": "assessment_cycle", "observation_cutoff": "observation_cutoff", "status": "status", "risk_count": "(SELECT COUNT(*) FROM working_paper_risks wpr WHERE wpr.working_paper_id=working_papers.id)"})
+	offset := (f.Page - 1) * f.Limit
+	dataQuery += " ORDER BY " + collectionOrderBy(f.SortBy, f.SortOrder, "created_at", "id", map[string]string{"created_at": "created_at", "title": "title", "assessment_cycle": "assessment_cycle", "observation_cutoff": "observation_cutoff", "status": "status", "risk_count": "(SELECT COUNT(*) FROM working_paper_risks wpr WHERE wpr.working_paper_id=working_papers.id)"})
 	dataQuery += fmt.Sprintf(" LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
-	args = append(args, limit, offset)
+	args = append(args, f.Limit, offset)
 
 	rows, err := r.pool.Query(ctx, dataQuery, args...)
 	if err != nil {
@@ -974,79 +974,6 @@ func (r *workingPaperRepository) GetSignatoriesByWorkingPaperID(ctx context.Cont
 // UpdateSignatory updates a signatory's status and signing data
 func (r *workingPaperRepository) UpdateSignatory(ctx context.Context, sig *entity.WorkingPaperSignatory) error {
 	return r.updateSignatory(ctx, r.pool, sig)
-}
-
-// GetPendingSigningByUserID retrieves working papers pending the given user's signature
-func (r *workingPaperRepository) GetPendingSigningByUserID(ctx context.Context, userID uuid.UUID, orgIDs []uuid.UUID) ([]*entity.WorkingPaper, error) {
-	query := `SELECT wp.id, wp.sequence_no, wp.code, wp.title, wp.org_id, wp.status, wp.assessment_cycle,
-		        wp.document_hash, wp.current_signatory_sequence, wp.created_by,
-		        wp.created_at, wp.updated_at, wp.completed_at, wp.cancelled_at, wp.tte_skipped, wp.signing_snapshot
-		 FROM working_papers wp
-		 INNER JOIN working_paper_signatories wps ON wps.working_paper_id = wp.id
-		 WHERE wp.status = 'signing'
-		   AND wps.user_id = $1
-		   AND wps.sequence_no = wp.current_signatory_sequence + 1
-		   AND wps.status = 'pending'`
-
-	args := []interface{}{userID}
-	argIdx := 2
-
-	if len(orgIDs) > 0 {
-		query += fmt.Sprintf(" AND wp.org_id = ANY($%d)", argIdx)
-		args = append(args, uuidArrayToStrings(orgIDs))
-		argIdx++
-	}
-
-	query += " ORDER BY wp.created_at DESC, wp.id DESC"
-
-	rows, err := r.pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("get pending signing by user id: %w", err)
-	}
-	defer rows.Close()
-
-	var papers []*entity.WorkingPaper
-	for rows.Next() {
-		wp := &entity.WorkingPaper{}
-
-		if err := rows.Scan(
-			&wp.ID, &wp.SequenceNo, &wp.Code, &wp.Title, &wp.OrgID, &wp.Status, &wp.AssessmentCycle,
-			&wp.DocumentHash, &wp.CurrentSignatorySequence, &wp.CreatedBy,
-			&wp.CreatedAt, &wp.UpdatedAt, &wp.CompletedAt, &wp.CancelledAt, &wp.TTESkipped, &wp.SigningSnapshot,
-		); err != nil {
-			return nil, fmt.Errorf("scan pending signing working paper: %w", err)
-		}
-
-		if err := r.loadWorkingPaperContent(ctx, r.pool, wp); err != nil {
-			return nil, fmt.Errorf("pending signing load content: %w", err)
-		}
-
-		papers = append(papers, wp)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate pending signing: %w", err)
-	}
-
-	return papers, nil
-}
-
-// CountPendingSigningByUserID returns the count of working papers pending the given user's signature
-func (r *workingPaperRepository) CountPendingSigningByUserID(ctx context.Context, userID uuid.UUID) (int, error) {
-	var count int
-	err := r.pool.QueryRow(ctx,
-		`SELECT COUNT(*)
-		 FROM working_papers wp
-		 INNER JOIN working_paper_signatories wps ON wps.working_paper_id = wp.id
-		 WHERE wp.status = 'signing'
-		   AND wps.user_id = $1
-		   AND wps.sequence_no = wp.current_signatory_sequence + 1
-		   AND wps.status = 'pending'`, userID,
-	).Scan(&count)
-	if err != nil {
-		return 0, fmt.Errorf("count pending signing by user id: %w", err)
-	}
-	return count, nil
 }
 
 func (r *workingPaperRepository) CountByOrgAndCycle(ctx context.Context, orgID uuid.UUID, cycle string) (int, error) {

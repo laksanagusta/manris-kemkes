@@ -1,8 +1,6 @@
 package http
 
 import (
-	"strconv"
-
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/manris/backend/internal/middleware"
@@ -11,87 +9,25 @@ import (
 
 // ApprovalHandler handles HTTP requests for Approval operations using clean architecture
 type ApprovalHandler struct {
-	listUC            *approvaluc.ListApprovalUseCase
-	submitUC          *approvaluc.SubmitApprovalUseCase
-	actionUC          *approvaluc.ApprovalActionUseCase
-	getDetailUC       *approvaluc.GetApprovalDetailUseCase
-	getPendingCountUC *approvaluc.GetPendingCountUseCase
-	getByEntityUC     *approvaluc.GetApprovalByEntityUseCase
+	submitUC      *approvaluc.SubmitApprovalUseCase
+	actionUC      *approvaluc.ApprovalActionUseCase
+	getDetailUC   *approvaluc.GetApprovalDetailUseCase
+	getByEntityUC *approvaluc.GetApprovalByEntityUseCase
 }
 
 // NewApprovalHandler creates a new approval handler
 func NewApprovalHandler(
-	listUC *approvaluc.ListApprovalUseCase,
 	submitUC *approvaluc.SubmitApprovalUseCase,
 	actionUC *approvaluc.ApprovalActionUseCase,
 	getDetailUC *approvaluc.GetApprovalDetailUseCase,
-	getPendingCountUC *approvaluc.GetPendingCountUseCase,
 	getByEntityUC *approvaluc.GetApprovalByEntityUseCase,
 ) *ApprovalHandler {
 	return &ApprovalHandler{
-		listUC:            listUC,
-		submitUC:          submitUC,
-		actionUC:          actionUC,
-		getDetailUC:       getDetailUC,
-		getPendingCountUC: getPendingCountUC,
-		getByEntityUC:     getByEntityUC,
+		submitUC:      submitUC,
+		actionUC:      actionUC,
+		getDetailUC:   getDetailUC,
+		getByEntityUC: getByEntityUC,
 	}
-}
-
-// List handles GET /api/approvals
-func (h *ApprovalHandler) List(c *fiber.Ctx) error {
-	status := c.Query("status", "all")
-	approverRole := c.Query("approver_role", "")
-	userRole, _ := c.Locals("role").(string)
-	var approverUserID *uuid.UUID
-	if userRole != "superadmin" {
-		if userID, ok := c.Locals("userId").(uuid.UUID); ok {
-			approverUserID = &userID
-		}
-	}
-
-	scope := middleware.GetAccessScope(c)
-	var orgIDs []uuid.UUID
-	if scope != nil && !scope.IsGlobal {
-		orgIDs = scope.AccessibleOrgIDs
-	}
-
-	page, _ := strconv.Atoi(c.Query("page", "1"))
-	limit, _ := strconv.Atoi(c.Query("limit", "20"))
-	if page <= 0 {
-		page = 1
-	}
-	if limit <= 0 {
-		limit = 20
-	}
-	if limit > 100 {
-		limit = 100
-	}
-
-	input := approvaluc.ListApprovalInput{
-		Status:         status,
-		ApproverRole:   approverRole,
-		ApproverUserID: approverUserID,
-		OrgIDs:         orgIDs,
-		Page:           page,
-		Limit:          limit,
-	}
-
-	result, err := h.listUC.Execute(c.Context(), input)
-	if err != nil {
-		return handleError(c, err)
-	}
-
-	if result.Data == nil {
-		result.Data = []*approvaluc.ApprovalOutput{}
-	}
-
-	return c.JSON(fiber.Map{
-		"data":  result.Data,
-		"total": result.Total,
-		"page":  result.Page,
-		"limit": result.Limit,
-	})
 }
 
 // GetDetail handles GET /api/approvals/:id
@@ -205,35 +141,6 @@ func (h *ApprovalHandler) Action(c *fiber.Ctx) error {
 	input.OrgIDs = orgIDs
 
 	result, err := h.actionUC.Execute(c.Context(), input)
-	if err != nil {
-		return handleError(c, err)
-	}
-
-	return c.JSON(fiber.Map{"data": result})
-}
-
-// GetPendingCount handles GET /api/approvals/pending-count
-func (h *ApprovalHandler) GetPendingCount(c *fiber.Ctx) error {
-	userRole, ok := c.Locals("role").(string)
-	if !ok {
-		return sendProblemDetails(c, 401, "Tidak Sah", "https://api.manris.com/errors/unauthorized", "tidak sah")
-	}
-
-	scope := middleware.GetAccessScope(c)
-	var orgIDs []uuid.UUID
-	if scope != nil && !scope.IsGlobal {
-		orgIDs = scope.AccessibleOrgIDs
-	}
-
-	input := approvaluc.GetPendingCountInput{
-		Role:   userRole,
-		OrgIDs: orgIDs,
-	}
-	if userID, ok := c.Locals("userId").(uuid.UUID); ok {
-		input.UserID = &userID
-	}
-
-	result, err := h.getPendingCountUC.Execute(c.Context(), input)
 	if err != nil {
 		return handleError(c, err)
 	}

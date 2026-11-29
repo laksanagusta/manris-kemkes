@@ -18,13 +18,12 @@ import (
 
 // WorkingPaperHandler handles HTTP requests for Working Paper operations.
 type WorkingPaperHandler struct {
-	uc     *workingpaper.UseCase
-	wpRepo repository.WorkingPaperRepository
+	uc *workingpaper.UseCase
 }
 
 // NewWorkingPaperHandler creates a new working paper handler.
-func NewWorkingPaperHandler(uc *workingpaper.UseCase, wpRepo repository.WorkingPaperRepository) *WorkingPaperHandler {
-	return &WorkingPaperHandler{uc: uc, wpRepo: wpRepo}
+func NewWorkingPaperHandler(uc *workingpaper.UseCase) *WorkingPaperHandler {
+	return &WorkingPaperHandler{uc: uc}
 }
 
 // createWorkingPaperRequest is the JSON body for POST /working-papers.
@@ -202,7 +201,19 @@ func (h *WorkingPaperHandler) List(c *fiber.Ctx) error {
 		limit = 100
 	}
 
-	wps, total, err := h.uc.List(c.Context(), orgIDs, status, query, assessmentCycle, createdAt, observationCutoff, page, limit, c.Query("sort_by"), c.Query("sort_order"))
+	filter := repository.WorkingPaperListFilter{
+		OrgIDs: orgIDs, Status: status, Query: query, AssessmentCycle: assessmentCycle,
+		CreatedAt: createdAt, ObservationCutoff: observationCutoff, Page: page, Limit: limit,
+		SortBy: c.Query("sort_by"), SortOrder: c.Query("sort_order"),
+	}
+	if status == "my_signing" {
+		if scope == nil || scope.UserID == uuid.Nil {
+			return handleWPError(c, domainerrors.ErrForbidden)
+		}
+		filter.Status = ""
+		filter.PendingSignerID = scope.UserID
+	}
+	wps, total, err := h.uc.List(c.Context(), filter)
 	if err != nil {
 		return handleWPError(c, err)
 	}
@@ -338,75 +349,6 @@ func (h *WorkingPaperHandler) SkipTTE(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{"data": wp})
-}
-
-// GetPendingSigningCount handles GET /working-papers/pending-count.
-func (h *WorkingPaperHandler) GetPendingSigningCount(c *fiber.Ctx) error {
-	userID, ok := c.Locals("userId").(uuid.UUID)
-	if !ok {
-		return sendProblemDetails(c, 401, "Tidak Sah", "https://api.manris.com/errors/unauthorized", "tidak sah")
-	}
-
-	count, err := h.wpRepo.CountPendingSigningByUserID(c.Context(), userID)
-	if err != nil {
-		return handleError(c, err)
-	}
-
-	return c.JSON(fiber.Map{"data": fiber.Map{"count": count}})
-}
-
-// pendingSigningItem is the flat response shape for pending-signing list.
-type pendingSigningItem struct {
-	OrganizationID  uuid.UUID `json:"organization_id"`
-	ID              uuid.UUID `json:"id"`
-	WorkingPaperID  uuid.UUID `json:"working_paper_id"`
-	Title           string    `json:"title"`
-	AssessmentCycle string    `json:"assessment_cycle"`
-	SequenceNo      int       `json:"sequence_no"`
-	SignerJabatan   string    `json:"signer_jabatan"`
-	SignerPangkat   string    `json:"signer_pangkat"`
-	CreatedAt       time.Time `json:"created_at"`
-}
-
-// ListPendingSigning handles GET /working-papers/pending-signing.
-func (h *WorkingPaperHandler) ListPendingSigning(c *fiber.Ctx) error {
-	userID, ok := c.Locals("userId").(uuid.UUID)
-	if !ok {
-		return sendProblemDetails(c, 401, "Tidak Sah", "https://api.manris.com/errors/unauthorized", "tidak sah")
-	}
-
-	scope := middleware.GetAccessScope(c)
-	var orgIDs []uuid.UUID
-	if scope != nil && !scope.IsGlobal {
-		orgIDs = scope.AccessibleOrgIDs
-	}
-
-	wps, err := h.wpRepo.GetPendingSigningByUserID(c.Context(), userID, orgIDs)
-	if err != nil {
-		return handleError(c, err)
-	}
-
-	items := make([]pendingSigningItem, 0, len(wps))
-	for _, wp := range wps {
-		for _, sig := range wp.Signatories {
-			if sig.UserID == userID && sig.Status == "pending" {
-				items = append(items, pendingSigningItem{
-					ID:              sig.ID,
-					WorkingPaperID:  wp.ID,
-					OrganizationID:  wp.OrgID,
-					Title:           wp.Title,
-					AssessmentCycle: wp.AssessmentCycle,
-					SequenceNo:      sig.SequenceNo,
-					SignerJabatan:   sig.SignerJabatan,
-					SignerPangkat:   sig.SignerPangkat,
-					CreatedAt:       wp.CreatedAt,
-				})
-				break
-			}
-		}
-	}
-
-	return c.JSON(fiber.Map{"data": items})
 }
 
 // handleWPError extends handleError with INVALID_STATUS → 409 Conflict.

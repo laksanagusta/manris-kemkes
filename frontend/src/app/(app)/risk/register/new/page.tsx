@@ -96,7 +96,6 @@ import {
   Plus,
   RefreshCcw,
   ArrowLeft,
-  Save,
   Send,
   Trash2,
 } from "@/components/shared/icons";
@@ -117,7 +116,8 @@ import {
   type ApprovalLineRow,
   type DraftApprovalLineMember,
 } from "@/lib/risk-approval-line";
-import { FieldHeading, FieldContent, FieldDescription } from "@/components/ui/field";
+import { Field, FieldHeading, FieldContent, FieldDescription } from "@/components/ui/field";
+import { FormFieldPair } from "@/components/shared/design-system/layout/form-container";
 import { EditableList } from "@/components/shared/editable-list";
 import { EditableInsetItems } from "@/components/shared/editable-inset-items";
 import { FormPage } from "@/components/shared/form-shell";
@@ -738,7 +738,7 @@ export default function RiskInputPage() {
   const annualProfileReturn = /^\/risk\/annual-profiles(?:\/\d{4})?$/.test(returnTo.split("?")[0]);
   const returnLabel = annualProfileReturn
     ? "Kembali ke Profil Risiko Tahunan"
-    : returnTo === "/work" ? "Kembali ke pekerjaan" : "Kembali ke hasil ekstraksi";
+    : "Kembali ke hasil ekstraksi";
   const [annualChangeReason, setAnnualChangeReason] = useState("");
   const savedAnnualChangeReason = useRef("");
   const documentPrefillToken = searchParams.get(
@@ -2739,7 +2739,6 @@ export default function RiskInputPage() {
                   <ActionButton
                     variant="outline"
                     loading={isDraftSubmitting}
-                    icon={<Save className="size-3.5" />}
                     onClick={() => handleSaveDraftHeaderRef.current()}
                     disabled={isSubmitting || Boolean(revisionBlockedPeriod)}
                   >
@@ -2818,19 +2817,8 @@ export default function RiskInputPage() {
           value={activeDetailTab}
           onValueChange={setActiveDetailTab}
           overview={
-        <div className={cn(
-          "grid w-full min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start",
-          !isRiskLocked && "xl:grid-rows-[auto_1fr]",
-        )}>
-          {!isRiskLocked ? (
-            <div className="min-w-0 xl:col-start-2 xl:row-start-1">
-              <RiskCreationContext
-                saveMessage={saveMessage}
-                revisionVersion={isProfileRevision ? riskVersionNumber ?? undefined : undefined}
-              />
-            </div>
-          ) : null}
-          <div className={cn("min-w-0 xl:col-start-1 xl:row-start-1", !isRiskLocked && "xl:row-span-2")}>
+        <div className="grid w-full min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+          <div className="min-w-0">
             <form
               onSubmit={(e) => e.preventDefault()}
               className="min-w-0 w-full space-y-6 [&_[data-slot=label]]:font-medium"
@@ -2915,47 +2903,51 @@ export default function RiskInputPage() {
                       />
                     </div>
 
-                    <RiskOwnerField
-                      key={ownerOrganizationId}
-                      hasOrganization={Boolean(ownerOrganizationId)}
-                      disabled={isRiskLocked || !token}
-                      value={riskOwnerOption}
-                      loadOptions={loadRiskOwnerOptions}
-                      onSelect={(option) => {
-                        setRiskOwnerOption(option);
-                        setValue("riskOwnerId", option.id, { shouldDirty: true });
-                      }}
-                      onClear={() => {
-                        setRiskOwnerOption(null);
-                        setValue("riskOwnerId", "", { shouldDirty: true });
-                      }}
-                    />
-
-                    <div className="flex flex-col gap-2">
-                      <Label className="text-sm font-medium text-foreground">
-                        Kategori Risiko
-                        <span className="text-destructive ml-0.5">*</span>
-                      </Label>
-                      <Controller
-                        name="category"
-                        control={control}
-                        render={({ field }) => (
-                          <PopoverSelectField
-                            value={field.value}
-                            onValueChange={field.onChange}
-                            options={riskCategoryOptions}
-                            placeholder="Pilih kategori risiko"
-                            disabled={isRiskLocked}
-                            invalid={Boolean(errors.category)}
-                            triggerClassName={cn(
-                              lockedControlClass,
-                              errors.category && "border-destructive",
+                    <FormFieldPair>
+                      <RiskOwnerField
+                        key={ownerOrganizationId}
+                        hasOrganization={Boolean(ownerOrganizationId)}
+                        disabled={isRiskLocked || !token}
+                        value={riskOwnerOption}
+                        loadOptions={loadRiskOwnerOptions}
+                        onSelect={(option) => {
+                          setRiskOwnerOption(option);
+                          setValue("riskOwnerId", option.id, { shouldDirty: true });
+                        }}
+                        onClear={() => {
+                          setRiskOwnerOption(null);
+                          setValue("riskOwnerId", "", { shouldDirty: true });
+                        }}
+                      />
+                      <Field>
+                        <Label htmlFor="risk-category" className="text-sm leading-5 font-medium text-foreground">
+                          Kategori Risiko
+                          <span className="text-destructive ml-0.5">*</span>
+                        </Label>
+                        <div>
+                          <Controller
+                            name="category"
+                            control={control}
+                            render={({ field }) => (
+                              <PopoverSelectField
+                                id="risk-category"
+                                value={field.value}
+                                onValueChange={field.onChange}
+                                options={riskCategoryOptions}
+                                placeholder="Pilih kategori risiko"
+                                disabled={isRiskLocked}
+                                invalid={Boolean(errors.category)}
+                                triggerClassName={cn(
+                                  lockedControlClass,
+                                  errors.category && "border-destructive",
+                                )}
+                              />
                             )}
                           />
-                        )}
-                      />
-                      <FormErrorMessage error={errors.category?.message} />
-                    </div>
+                          <FormErrorMessage error={errors.category?.message} />
+                        </div>
+                      </Field>
+                    </FormFieldPair>
                   </FormGroup>
                   <FormGroup className="space-y-5">
                     <div className="space-y-2">
@@ -2965,6 +2957,7 @@ export default function RiskInputPage() {
                         render={({ field }) => (
                           <EditableInsetItems
                             itemLabel="Sebab"
+                            numbered
                             aria-describedby="risk-causes-help"
                             items={field.value}
                             invalid={Boolean(errors.causes)}
@@ -2999,9 +2992,9 @@ export default function RiskInputPage() {
                       <FormErrorMessage error={errors.causes?.message} />
                     </div>
 
-                    <div className="grid gap-5 md:grid-cols-2">
-                      <div className="flex flex-col gap-2">
-                        <Label htmlFor="risk-source" className="text-sm font-medium text-foreground">
+                    <FormFieldPair>
+                      <Field>
+                        <Label htmlFor="risk-source" className="text-sm leading-5 font-medium text-foreground">
                           Sumber Risiko
                           <span className="text-destructive ml-0.5">*</span>
                         </Label>
@@ -3020,8 +3013,8 @@ export default function RiskInputPage() {
                             />
                           )}
                         />
-                      </div>
-                      <div className="flex flex-col gap-2">
+                      </Field>
+                      <Field>
                         <FieldContent>
                           <FieldHeading>
                             <Label htmlFor="risk-controllability" className="text-sm leading-5 font-medium text-foreground">
@@ -3052,8 +3045,8 @@ export default function RiskInputPage() {
                             />
                           )}
                         />
-                      </div>
-                    </div>
+                      </Field>
+                    </FormFieldPair>
 
                     <div className="space-y-2">
                       <Controller
@@ -3062,6 +3055,7 @@ export default function RiskInputPage() {
                         render={({ field }) => (
                           <EditableInsetItems
                             itemLabel="Dampak"
+                            numbered
                             aria-describedby="risk-impacts-help"
                             items={field.value}
                             invalid={Boolean(errors.impacts)}
@@ -3192,7 +3186,6 @@ export default function RiskInputPage() {
                       <RiskScorePickerTrigger
                         title="Skor risiko saat ini"
                         aria-describedby="risk-score-help"
-                        presentation="card"
                         invalid={Boolean(errors.probability || errors.impact)}
                         probability={isRiskLocked ? currentAssessment?.probability ?? probability : probability}
                         impact={isRiskLocked ? currentAssessment?.impact ?? impact : impact}
@@ -3274,6 +3267,7 @@ export default function RiskInputPage() {
                         control={control}
                         render={({ field }) => (
                           <MitigationPlanList
+                            numbered
                             beforeAdd={!aiFeaturesDisabled ? (
                               <MitigationPicker iconOnly
                                 title={title}
@@ -3372,7 +3366,6 @@ export default function RiskInputPage() {
                       <RiskScorePickerTrigger
                         title="Target penurunan"
                         aria-describedby="risk-target-help"
-                        presentation="card"
                         invalid={Boolean(errors.targetProbability || errors.targetImpact)}
                         probability={targetProbability}
                         impact={targetImpact}
@@ -3466,9 +3459,9 @@ export default function RiskInputPage() {
             </form>
           </div>
 
-          <aside className={cn("min-w-0 self-start xl:col-start-2", isRiskLocked ? "xl:row-start-1" : "xl:row-start-2")}>
+          <aside className="min-w-0 self-start">
             <div className="space-y-6 xl:sticky xl:top-6">
-              <DetailSidePanel unframed={isRiskLocked}>
+              <DetailSidePanel unframed>
                     <section aria-labelledby="risk-side-properties">
                       <h2
                         id="risk-side-properties"
@@ -3476,7 +3469,7 @@ export default function RiskInputPage() {
                       >
                         Properti
                       </h2>
-                      <PropertyList compact className="[&_dt]:text-tertiary-foreground">
+                      <PropertyList compact className="space-y-1 [&_dt]:text-secondary-foreground">
                         <div className="flex items-center justify-between gap-4">
                           <PropertyLabel showIcon={false}>Kode risiko</PropertyLabel>
                           <dd className="max-w-[60%] truncate text-right font-sans text-foreground">
@@ -3650,7 +3643,7 @@ export default function RiskInputPage() {
                     </section>
                     <section
                       aria-labelledby="risk-side-log"
-                      className="border-t border-border pt-5"
+                      className="border-t border-b border-border pb-5 pt-5"
                     >
                       {riskId ? (
                         <RiskLogTimeline
@@ -3684,6 +3677,12 @@ export default function RiskInputPage() {
                 onActionComplete={() => riskId && reloadRiskData(riskId)}
               />
 
+              {!isRiskLocked && (
+                <RiskCreationContext
+                  saveMessage={saveMessage}
+                  revisionVersion={isProfileRevision ? riskVersionNumber ?? undefined : undefined}
+                />
+              )}
             </div>
           </aside>
         </div>
@@ -3819,12 +3818,12 @@ export default function RiskInputPage() {
         </Dialog>
 
         <Dialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
-          <DialogContent>
+          <DialogContent data-dialog-layout="compact-confirmation">
             <DialogHeader>
               <DialogTitle>Hapus Draft Risiko?</DialogTitle>
               <DialogDescription>Periksa draf risiko yang akan dihapus.</DialogDescription>
             </DialogHeader>
-            <ConfirmationConsequences>
+            <ConfirmationConsequences variant="plain" className="text-muted-foreground">
               Draf risiko beserta isinya akan dihapus permanen dan tidak dapat dipulihkan.
             </ConfirmationConsequences>
             <div className="px-1">
@@ -3855,67 +3854,66 @@ export default function RiskInputPage() {
         <Dialog open={showArchiveDialog} onOpenChange={setShowArchiveDialog}>
           <DialogContent
             className="max-w-lg no-scrollbar"
+            data-dialog-layout="compact-confirmation"
             showCloseButton={false}
           >
-            <div className="flex min-h-0 flex-col gap-5">
-              <DialogHeader>
-                <DialogTitle>Arsipkan Risiko?</DialogTitle>
-                <DialogDescription>Periksa risiko dan isi alasan pengarsipan.</DialogDescription>
-              </DialogHeader>
-              <ConfirmationConsequences>
-                Risiko akan dipindahkan ke arsip dan tidak lagi tampil di daftar aktif. Data tetap tersimpan dan dapat dipulihkan melalui tindakan Pulihkan.
-              </ConfirmationConsequences>
-              <div className="space-y-5">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
-                    Risiko
-                  </p>
-                  <p className="text-sm font-medium">
-                    {title || "Tanpa judul"}
-                  </p>
-                  <p className="font-mono text-xs text-muted-foreground">
-                    {riskId || "Belum tersimpan"}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label className="text-sm font-medium" htmlFor="new-archive-reason">
-                    Alasan utama arsip
-                  </Label>
-                  <Input
-                    id="new-archive-reason"
-                    value={archiveReasonInput}
-                    onChange={(event) =>
-                      setArchiveReasonInput(event.target.value)
-                    }
-                    className=""
-                  />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label className="text-sm font-medium" htmlFor="new-archive-note">
-                    Catatan tambahan (opsional)
-                  </Label>
-                  <Textarea
-                    id="new-archive-note"
-                    value={archiveNoteInput}
-                    onChange={(event) => setArchiveNoteInput(event.target.value)}
-                    className=""
-                  />
-                </div>
+            <DialogHeader>
+              <DialogTitle>Arsipkan Risiko?</DialogTitle>
+              <DialogDescription>Periksa risiko dan isi alasan pengarsipan.</DialogDescription>
+            </DialogHeader>
+            <ConfirmationConsequences variant="plain" className="text-muted-foreground">
+              Risiko akan dipindahkan ke arsip dan tidak lagi tampil di daftar aktif. Data tetap tersimpan dan dapat dipulihkan melalui tindakan Pulihkan.
+            </ConfirmationConsequences>
+            <div className="space-y-4">
+              <div className="space-y-0.5">
+                <p className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                  Risiko
+                </p>
+                <p className="text-sm font-medium">
+                  {title || "Tanpa judul"}
+                </p>
+                <p className="font-mono text-xs text-muted-foreground">
+                  {riskId || "Belum tersimpan"}
+                </p>
               </div>
-              <DialogFooter>
-                <CollectionDialogCancel
-                  onClick={() => setShowArchiveDialog(false)}
-                >
-                  Batal
-                </CollectionDialogCancel>
-                <AccentButton
-                  onClick={handleArchiveCurrentRisk}
-                  disabled={isSubmitting}
-                >
-                  Arsipkan
-                </AccentButton>
-              </DialogFooter>
+              <div className="flex flex-col gap-2">
+                <Label className="text-sm font-medium" htmlFor="new-archive-reason">
+                  Alasan utama arsip
+                </Label>
+                <Input
+                  id="new-archive-reason"
+                  value={archiveReasonInput}
+                  onChange={(event) =>
+                    setArchiveReasonInput(event.target.value)
+                  }
+                  className=""
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label className="text-sm font-medium" htmlFor="new-archive-note">
+                  Catatan tambahan (opsional)
+                </Label>
+                <Textarea
+                  id="new-archive-note"
+                  value={archiveNoteInput}
+                  onChange={(event) => setArchiveNoteInput(event.target.value)}
+                  className=""
+                />
+              </div>
             </div>
+            <DialogFooter>
+              <CollectionDialogCancel
+                onClick={() => setShowArchiveDialog(false)}
+              >
+                Batal
+              </CollectionDialogCancel>
+              <AccentButton
+                onClick={handleArchiveCurrentRisk}
+                disabled={isSubmitting}
+              >
+                Arsipkan
+              </AccentButton>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
 
@@ -3972,76 +3970,103 @@ export default function RiskInputPage() {
             requiresApproval={riskApprovalCapabilityBehavior.submitsForApproval}
           />
         ) : (
-          <AlertDialog
+          <Dialog
             open={showSubmitReviewConfirm}
-            onOpenChange={setShowSubmitReviewConfirm}
+            onOpenChange={open => {
+              if (!isSubmitting) setShowSubmitReviewConfirm(open);
+            }}
           >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
+            <DialogContent data-dialog-layout="compact-confirmation">
+              <DialogHeader>
+                <DialogTitle>
                   {riskApprovalCapabilityBehavior.usesDirectApprovalCopy
                     ? "Finalisasi Risiko?"
                     : "Ajukan Risiko untuk Review?"}
-                </AlertDialogTitle>
-                <AlertDialogDescription>Tinjau seluruh bagian sebelum melanjutkan.</AlertDialogDescription>
-              </AlertDialogHeader>
-              <ConfirmationConsequences>
-                {riskApprovalCapabilityBehavior.usesDirectApprovalCopy
-                  ? "Risiko akan menjadi profil resmi dan dikunci setelah finalisasi."
-                  : "Risiko akan disimpan lalu dikirim ke reviewer melalui alur persetujuan yang dipilih. Tinjau seluruh bagian sebelum melanjutkan."}
-              </ConfirmationConsequences>
+                </DialogTitle>
+                <DialogDescription>Tinjau seluruh bagian sebelum melanjutkan.</DialogDescription>
+              </DialogHeader>
               <RiskFinalizationReview
                 score={nilai}
                 level={getRiskLevelLabel(level)}
                 target={targetNilai}
                 mitigationCount={mitigations.filter(item => item.action?.trim()).length}
+                showMetrics={false}
               />
-              <AlertDialogFooter>
-                <CollectionDialogCancel
+              <DialogFooter className="gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => setShowSubmitReviewConfirm(false)}
                   disabled={isSubmitting}
                 >
-                  Kembali periksa
-                </CollectionDialogCancel>
-                <AlertDialogAction
+                  Batal
+                </Button>
+                <Button
                   variant="default"
-                  size="default"
+                  size="sm"
                   onClick={handleConfirmSubmitReview}
                   disabled={isSubmitting}
                 >
                   {riskApprovalCapabilityBehavior.usesDirectApprovalCopy
                     ? "Finalisasi"
                     : "Ajukan untuk review"}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         )}
 
-        <AlertDialog open={Boolean(leaveHref)} onOpenChange={open => { if (!open && !isSubmitting) setLeaveHref(null); }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Simpan perubahan sebelum keluar?</AlertDialogTitle>
-              <AlertDialogDescription>Formulir memiliki perubahan yang belum tersimpan.</AlertDialogDescription>
-            </AlertDialogHeader>
-            <ConfirmationConsequences>
+        <Dialog open={Boolean(leaveHref)} onOpenChange={open => { if (!open && !isSubmitting) setLeaveHref(null); }}>
+          <DialogContent data-dialog-layout="compact-confirmation">
+            <DialogHeader>
+              <DialogTitle>Simpan perubahan sebelum keluar?</DialogTitle>
+              <DialogDescription>Formulir memiliki perubahan yang belum tersimpan.</DialogDescription>
+            </DialogHeader>
+            <ConfirmationConsequences variant="plain" className="text-muted-foreground">
               Simpan draf dan keluar untuk melanjutkan nanti, atau keluar tanpa menyimpan untuk membuang perubahan terakhir. Draf memerlukan judul dan kategori.
             </ConfirmationConsequences>
-            <AlertDialogFooter className="flex-wrap">
-              <ActionButton disabled={isSubmitting} onClick={() => setLeaveHref(null)}>Tetap mengisi</ActionButton>
-              <ActionButton disabled={isSubmitting} onClick={() => {
-                if (!leaveHref) return;
-                allowNavigationRef.current = true;
-                router.push(leaveHref);
-              }}>Keluar tanpa menyimpan</ActionButton>
-              <AccentButton disabled={isSubmitting} onClick={async () => {
-                leaveAfterSaveRef.current = true;
-                await handleSaveDraft();
-                leaveAfterSaveRef.current = false;
-              }}>Simpan dan keluar</AccentButton>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+            <div className="px-1">
+              <p className="text-sm font-medium">{title || "Tanpa judul"}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {riskId || "Belum tersimpan"}
+              </p>
+            </div>
+            <DialogFooter className="gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={() => setLeaveHref(null)}
+              >
+                Tetap mengisi
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={() => {
+                  if (!leaveHref) return;
+                  allowNavigationRef.current = true;
+                  router.push(leaveHref);
+                }}
+              >
+                Keluar tanpa menyimpan
+              </Button>
+              <Button
+                variant="default"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={async () => {
+                  leaveAfterSaveRef.current = true;
+                  await handleSaveDraft();
+                  leaveAfterSaveRef.current = false;
+                }}
+              >
+                Simpan dan keluar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <RiskScoreHeatmapModal
           open={scorePickerMode !== null}

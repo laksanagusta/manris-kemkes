@@ -34,7 +34,6 @@ import (
 	likelihoodassessmentuc "github.com/manris/backend/internal/usecase/likelihoodassessment"
 	mmuc "github.com/manris/backend/internal/usecase/meeting_minute"
 	mtuc "github.com/manris/backend/internal/usecase/mitigation_task"
-	workuc "github.com/manris/backend/internal/usecase/operator_work"
 	organizationuc "github.com/manris/backend/internal/usecase/organization"
 	organizationapikeyuc "github.com/manris/backend/internal/usecase/organization_api_key"
 	organizationgroupuc "github.com/manris/backend/internal/usecase/organizationgroup"
@@ -54,7 +53,6 @@ import (
 // Container holds all application dependencies.
 type Container struct {
 	FeedbackService      *feedbackuc.Service
-	OperatorWorkService  *workuc.Service
 	RiskEventNoteService *riskeventuc.NoteService
 	AgentService         *agent.Service
 	IdentityService      *identityservice.Service
@@ -166,12 +164,10 @@ type Container struct {
 	ControlDashboardUC *controluc.ControlDashboardUseCase
 
 	// Approval UseCases
-	ApprovalListUC            *approvaluc.ListApprovalUseCase
-	ApprovalSubmitUC          *approvaluc.SubmitApprovalUseCase
-	ApprovalActionUC          *approvaluc.ApprovalActionUseCase
-	ApprovalGetDetailUC       *approvaluc.GetApprovalDetailUseCase
-	ApprovalGetPendingCountUC *approvaluc.GetPendingCountUseCase
-	ApprovalGetByEntityUC     *approvaluc.GetApprovalByEntityUseCase
+	ApprovalSubmitUC      *approvaluc.SubmitApprovalUseCase
+	ApprovalActionUC      *approvaluc.ApprovalActionUseCase
+	ApprovalGetDetailUC   *approvaluc.GetApprovalDetailUseCase
+	ApprovalGetByEntityUC *approvaluc.GetApprovalByEntityUseCase
 
 	// Auth UseCases
 	AuthLoginUC          *authuc.LoginUseCase
@@ -310,8 +306,8 @@ func Build(ctx context.Context, cfg *config.Config) (*Container, error) {
 	c.OrganizationAPIKeyService = organizationapikeyuc.NewService(postgresrepo.NewOrganizationAPIKeyRepository(pool), c.UserRepository)
 	c.OrgRepository = postgresrepo.NewOrganizationRepository(pool)
 	c.OrgGroupRepository = postgresrepo.NewOrganizationGroupRepository(pool)
-	c.RiskRepository = postgresrepo.NewRiskRepository(pool)
-	c.OperatorWorkService = workuc.NewService(postgresrepo.NewOperatorWorkRepository(pool))
+	riskRepository := postgresrepo.NewRiskRepository(pool)
+	c.RiskRepository = riskRepository
 	c.FeedbackService = feedbackuc.NewService(postgresrepo.NewFeedbackRepository(pool))
 	c.RiskCascadeRepository = postgresrepo.NewRiskCascadeRepository(pool)
 	c.IncidentRepository = postgresrepo.NewIncidentRepository(pool)
@@ -374,10 +370,10 @@ func Build(ctx context.Context, cfg *config.Config) (*Container, error) {
 	c.RiskGetUC = riskuc.NewGetRiskUseCase(c.RiskRepository)
 	c.RiskExportPDFUC = riskuc.NewExportRiskPDFUseCase(c.RiskRepository, renderer)
 	archiveRepository := postgresrepo.NewRiskArchiveRepository(pool)
-	c.RiskArchiveUC = riskuc.NewArchiveRiskUseCase(archiveRepository, c.WPRepository)
+	c.RiskArchiveUC = riskuc.NewArchiveRiskUseCase(archiveRepository)
 	c.RiskRestoreUC = riskuc.NewRestoreRiskUseCase(archiveRepository)
 	c.RiskUpdateUC = riskuc.NewUpdateRiskUseCase(c.RiskRepository, c.UserRepository, c.OrgRepository, c.WPRepository, c.MitigationTaskRepository)
-	c.RiskDeleteUC = riskuc.NewDeleteRiskUseCase(c.RiskRepository)
+	c.RiskDeleteUC = riskuc.NewDeleteRiskUseCase(riskRepository)
 	c.RiskListUC = riskuc.NewListRisksUseCase(c.RiskRepository, c.OrgHierarchySvc)
 	c.RiskListRegisterUC = riskuc.NewListRiskRegisterUseCase(c.RiskRepository)
 	c.RiskListMonitoringUC = riskuc.NewListRiskMonitoringsUseCase(c.RiskMonitoringRepository)
@@ -443,11 +439,9 @@ func Build(ctx context.Context, cfg *config.Config) (*Container, error) {
 	// Approval UseCases
 	// ============================================================================
 
-	c.ApprovalListUC = approvaluc.NewListApprovalUseCase(c.ApprovalRepository)
 	c.ApprovalSubmitUC = approvaluc.NewSubmitApprovalUseCase(c.ApprovalRepository, c.RiskRepository, c.IncidentRepository, c.UserRepository, c.MitigationTaskRepository, cfg.RiskApprovalWorkflowEnabled)
 	c.ApprovalActionUC = approvaluc.NewApprovalActionUseCase(c.ApprovalRepository, c.RiskRepository, c.IncidentRepository, c.MitigationTaskRepository)
 	c.ApprovalGetDetailUC = approvaluc.NewGetApprovalDetailUseCase(c.ApprovalRepository)
-	c.ApprovalGetPendingCountUC = approvaluc.NewGetPendingCountUseCase(c.ApprovalRepository)
 	c.ApprovalGetByEntityUC = approvaluc.NewGetApprovalByEntityUseCase(c.ApprovalRepository)
 
 	// ============================================================================

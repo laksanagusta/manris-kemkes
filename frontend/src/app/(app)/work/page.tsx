@@ -1,5 +1,5 @@
-import { OperatorWorkWorkspace } from "@/components/operator-work/workspace";
+import { redirect } from "next/navigation";
 
 export default function WorkPage() {
-  return <OperatorWorkWorkspace />;
+  redirect("/overview");
 }

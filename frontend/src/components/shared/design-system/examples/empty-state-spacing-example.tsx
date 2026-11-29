@@ -26,7 +26,10 @@ const modes = [
 type Mode = (typeof modes)[number];
 
 export function CauseImpactEditorExample() {
-  const [causes, setCauses] = useState<EditableItem[]>([]);
+  const [causes, setCauses] = useState<EditableItem[]>([
+    { id: "cause-1", text: "Jadwal pengiriman belum dikonfirmasi oleh penyedia." },
+    { id: "cause-2", text: "Stok di gudang belum diperbarui setelah pengeluaran obat darurat, sehingga petugas menjadwalkan pengiriman berdasarkan jumlah yang tercatat sebelum pengeluaran." },
+  ]);
   const [impacts, setImpacts] = useState<EditableItem[]>([]);
   return (
     <div className="grid gap-5 md:grid-cols-2">
@@ -35,6 +38,7 @@ export function CauseImpactEditorExample() {
         onChange={setCauses}
         emptyMessage="Belum ada sebab"
         itemLabel="Sebab"
+        numbered
         header={<span className="text-sm font-medium">Sebab</span>}
         beforeAdd={<AiAssistIconButton label="Susun sebab dengan AI" disabled onClick={() => {}} />}
       />

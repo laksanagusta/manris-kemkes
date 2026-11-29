@@ -19,7 +19,7 @@ const snapshot: SemesterSnapshot = {
   corrections: [{
     groupId: "example-risk",
     riskId: "example-assessment-v2",
-    riskCode: "R-002",
+    riskCode: "MR-0002",
     period: "2026-Q2",
     profileId: "example-profile-v2",
     profileVersion: 2,
@@ -30,7 +30,7 @@ const snapshot: SemesterSnapshot = {
     {
       riskId: "example-assessment-v2",
       groupId: "example-risk",
-      code: "R-002",
+      code: "MR-0002",
       title: "Keterlambatan validasi data",
       objective: "Validasi data tepat waktu",
       score: 15,

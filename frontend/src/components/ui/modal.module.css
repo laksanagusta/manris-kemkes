@@ -86,6 +86,22 @@
   gap: 12px;
 }
 
+.content:not([data-settings-workspace])[data-dialog-layout="compact-confirmation"] {
+  gap: 12px;
+
+  & > [data-slot="dialog-footer"],
+  & > form > [data-slot="dialog-footer"] {
+    justify-content: space-between;
+    padding: 4px var(--modal-inset) 20px;
+    border-top: 0;
+  }
+}
+
+.content:not([data-settings-workspace])[data-dialog-layout="compact-confirmation"] > [data-slot="dialog-header"] {
+  padding: 20px var(--modal-inset) 0;
+  border-bottom: 0;
+}
+
 .content:not([data-settings-workspace]) > :global([data-slot="dialog-close"]) {
   inset-inline-end: 12px;
   top: 10px;

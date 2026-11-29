@@ -49,7 +49,10 @@ func (r *riskEventRepository) Create(ctx context.Context, event *entity.RiskEven
 		return fmt.Errorf("insert risk event: %w", err)
 	}
 
-	event.Code = fmt.Sprintf("KJR-%s", event.ID.String()[:8])
+	_, event.Code, err = nextTransactionCode(ctx, tx, "risk_event_code_seq", "KR")
+	if err != nil {
+		return err
+	}
 	if _, err = tx.Exec(ctx, `UPDATE incidents SET code=$1 WHERE id=$2`, event.Code, event.ID); err != nil {
 		return fmt.Errorf("assign risk event code: %w", err)
 	}

@@ -13,7 +13,7 @@ export function MitigationPlanListExample() {
 
   return (
     <div className="w-full max-w-3xl">
-      <MitigationPlanList emptyStatePresentation="plain" items={items} onChange={setItems} />
+      <MitigationPlanList numbered emptyStatePresentation="plain" items={items} onChange={setItems} />
     </div>
   );
 }

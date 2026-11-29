@@ -50,11 +50,11 @@ test("final empty profile keeps revision action out of the detail body", () => {
   const html = renderToStaticMarkup(
     createElement(AnnualProfileContent, {
       ...props,
-      profile: { ...profile, code: "PRT-2026-0032", selected, versions: [selected] },
+      profile: { ...profile, code: "PR-0032", selected, versions: [selected] },
     }),
   );
   assert.match(html, /aria-label="Profil terkunci"/);
-  assert.match(html, /Kode profil<\/dt><dd[^>]*>PRT-2026-0032<\/dd>/);
+  assert.match(html, /Kode profil<\/dt><dd[^>]*>PR-0032<\/dd>/);
   assert.doesNotMatch(html, /Buat revisi/);
   assert.doesNotMatch(html, /aria-label="Tindakan profil"/);
   assert.doesNotMatch(html, /Tinjau &amp; finalisasi/);

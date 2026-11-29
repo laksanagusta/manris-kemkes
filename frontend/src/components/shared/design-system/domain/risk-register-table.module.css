@@ -2,6 +2,23 @@
   height: 3rem;
 }
 
+.selectRisks[data-state="indeterminate"] {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.selectRisks[data-state="indeterminate"] :global([data-slot="checkbox-indicator"]) {
+  width: 0.5rem;
+  height: 2px;
+  border-radius: 1px;
+  background-color: currentColor;
+}
+
+.selectRisks[data-state="indeterminate"] :global([data-slot="checkbox-indicator"]) svg {
+  display: none;
+}
+
 .register :global([data-slot="collection-search"] input)::placeholder {
   color: var(--secondary-foreground);
   opacity: 1;

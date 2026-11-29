@@ -101,7 +101,7 @@ export function CollectionLayoutExample() {
       </CollectionFilterGrid>
       <CollectionTableCard>
         <div className="divide-y divide-border">
-          {["MR-001", "MR-002", "MR-003"].map((code) => (
+          {["MR-0001", "MR-0002", "MR-0003"].map((code) => (
             <div key={code} className="flex items-center justify-between px-4 py-3 text-sm">
               <span className="font-mono text-xs text-muted-foreground">{code}</span>
               <span className="text-foreground">Contoh item koleksi</span>

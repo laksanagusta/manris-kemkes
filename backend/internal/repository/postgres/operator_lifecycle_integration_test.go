@@ -8,7 +8,6 @@ import (
 	"github.com/manris/backend/internal/domain/entity"
 	domainerrors "github.com/manris/backend/internal/domain/errors"
 	"github.com/manris/backend/internal/domain/repository"
-	workuc "github.com/manris/backend/internal/usecase/operator_work"
 	eventuc "github.com/manris/backend/internal/usecase/risk_event"
 	"os"
 	"strings"
@@ -45,23 +44,6 @@ func TestOperatorLifecycleIntegration(t *testing.T) {
 	risk := &entity.Risk{Code: "TEST-" + uuid.NewString()[:8], Title: "Test distribution risk", Description: "Integration fixture", Category: entity.RiskCategoryOperasional, Status: "final", VersionGroupID: uuid.New(), OrganizationID: &org, CreatedBy: &actor, IsCurrent: true, IsCycleCurrent: true, VersionNumber: 1, AssessmentCycle: "2026-Q3", Probability: 3, Impact: 3, RiskSource: "internal", Controllability: "C", TreatmentOption: "mitigasi"}
 	if err := riskRepo.Create(ctx, risk); err != nil {
 		t.Fatal(err)
-	}
-	candidates, err := NewOperatorWorkRepository(pool).ListCandidates(ctx, org, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatal(err)
-	}
-	items := workuc.BuildItems(candidates, actor, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC))
-	found := false
-	for _, item := range items {
-		if item.Kind == "monitoring_start" && item.RiskID == risk.ID.String() && item.Period == "2026-Q3" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("risk without a transaction missing from queue")
-	}
-	if candidates, err := NewOperatorWorkRepository(pool).ListCandidates(ctx, otherOrg, time.Now()); err != nil || len(candidates) != 0 {
-		t.Fatalf("cross-unit candidates: %v %v", candidates, err)
 	}
 	events := NewRiskEventRepository(pool)
 	event := &entity.RiskEvent{Description: "Test event", OccurredAt: time.Date(2026, 9, 12, 0, 0, 0, 0, time.UTC), ImpactTypes: []string{"operational"}, Severity: "low", OrganizationID: org, CreatedBy: actor}
@@ -142,18 +124,5 @@ func TestOperatorLifecycleIntegration(t *testing.T) {
 	oldDraft := entity.NewRiskMonitoringDraft(risk, "2026-Q2", actor)
 	if err := mr.Create(ctx, oldDraft); err != nil {
 		t.Fatal(err)
-	}
-	candidates, err = NewOperatorWorkRepository(pool).ListCandidates(ctx, org, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC))
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldFound := false
-	for _, item := range workuc.BuildItems(candidates, actor, time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)) {
-		if item.TargetID == oldDraft.ID.String() {
-			oldFound = true
-		}
-	}
-	if !oldFound {
-		t.Fatal("unfinished monitoring older than previous quarter disappeared")
 	}
 }

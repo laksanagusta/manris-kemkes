@@ -234,10 +234,10 @@ func TestDatedReportingLatestFinalAndHistory(t *testing.T) {
 	if err != nil || len(profilePaper.Risks) != 2 || profilePaper.ObservationCutoff != cutoff {
 		t.Fatalf("saved profile KK: %+v %v", profilePaper, err)
 	}
-	if want := fmt.Sprintf("KK-%s-%d", cutoff, profilePaper.SequenceNo); profilePaper.Code != want {
+	if want := fmt.Sprintf("KK-%04d", profilePaper.SequenceNo); profilePaper.Code != want {
 		t.Fatalf("code = %q, want %q", profilePaper.Code, want)
 	}
-	papers, total, err := wpRepo.ListSorted(ctx, []uuid.UUID{org}, "", "", "", "", cutoff, 1, 10, "observation_cutoff", "desc")
+	papers, total, err := wpRepo.List(ctx, repository.WorkingPaperListFilter{OrgIDs: []uuid.UUID{org}, ObservationCutoff: cutoff, Page: 1, Limit: 10, SortBy: "observation_cutoff", SortOrder: "desc"})
 	if err != nil || total != 1 || len(papers) != 1 || papers[0].ID != profilePaper.ID {
 		t.Fatalf("list by cutoff: total %d, papers %+v, error %v", total, papers, err)
 	}

@@ -121,6 +121,7 @@ var (
 	ErrOnlyApprovedCurrentArchived     = newStatusError("RISK_NOT_ARCHIVABLE", "hanya risiko yang disetujui dan aktif yang dapat diarsipkan")
 	ErrOnlyActiveApprovedEscalated     = newStatusError("RISK_NOT_ESCALATABLE", "hanya risiko yang disetujui dan aktif yang dapat dieskalasi")
 	ErrOnlyDraftRisksDeleted           = newStatusError("RISK_NOT_DELETABLE", "hanya risiko draft yang dapat dihapus")
+	ErrRiskDraftInUse                  = newStatusError("RISK_DRAFT_IN_USE", "draf risiko masih digunakan oleh data terkait")
 	ErrCannotChangeStatusFromApproved  = newStatusError("RISK_STATUS_CHANGE_FORBIDDEN", "risk final tidak dapat dikembalikan ke draft")
 	ErrFinalRiskReadOnly               = newStatusError("RISK_FINAL_READ_ONLY", "risk final tidak dapat diubah substansinya; buat revisi baru")
 	ErrRiskApprovalDisabled            = newStatusError("RISK_APPROVAL_DISABLED", "approval untuk risk/assessment sudah tidak digunakan; finalisasi langsung dari draft")

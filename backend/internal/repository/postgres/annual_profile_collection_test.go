@@ -41,7 +41,7 @@ func TestAnnualProfileListIncludesReadableDescendantsWithoutGrantingWrites(t *te
 	if err != nil || len(visible) != 2 || visible[0].ID != ids[1] || visible[1].ID != ids[0] {
 		t.Fatalf("list for parent: %+v, %v", visible, err)
 	}
-	if !strings.HasPrefix(own[0].Code, "PRT-2026-") || !strings.HasPrefix(visible[0].Code, "PRT-2026-") ||
+	if !strings.HasPrefix(own[0].Code, "PR-") || !strings.HasPrefix(visible[0].Code, "PR-") ||
 		visible[0].Code == own[0].Code || visible[1].Code != own[0].Code {
 		t.Fatalf("profile codes must distinguish units and match across lists: own %+v, visible %+v", own, visible)
 	}

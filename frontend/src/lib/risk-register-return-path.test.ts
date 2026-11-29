@@ -4,7 +4,7 @@ import test from "node:test";
 import { getRiskRegisterReturnPath } from "./risk-register-return-path.ts";
 
 test("preserves supported context routes and their filters", () => {
-  assert.equal(getRiskRegisterReturnPath("/work"), "/work");
+  assert.equal(getRiskRegisterReturnPath("/work"), "/risk/register");
   assert.equal(
     getRiskRegisterReturnPath("/risk/annual-profiles/2026?tab=monitoring"),
     "/risk/annual-profiles/2026?tab=monitoring",

@@ -78,9 +78,9 @@ function ReportCards({ reports }: { reports: EvidenceReport[] }) {
             const execution = getMitigationExecutionLabel(report.status);
             return (
               <li key={report.id} className="min-w-0">
-                <Card className="h-full">
-                  <CardContent className="flex h-full flex-col gap-3">
-                    <div className="space-y-2">
+                <Card className="h-full py-3">
+                  <CardContent className="flex min-w-0 flex-1 flex-col gap-3">
+                    <div className="grid gap-1.5">
                       <h3 className="text-sm font-semibold wrap-anywhere">{report.action}</h3>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-secondary-foreground">
                         {execution && <span>{execution}</span>}
@@ -89,8 +89,8 @@ function ReportCards({ reports }: { reports: EvidenceReport[] }) {
                         </Badge>
                       </div>
                     </div>
-                    <p className="flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-secondary-foreground">{report.notes || "Belum ada catatan pelaksanaan."}</p>
-                    <div className="flex min-h-8 flex-wrap items-center gap-2 border-t border-dashed border-border pt-3">
+                    <p className="text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-secondary-foreground">{report.notes || "Belum ada catatan pelaksanaan."}</p>
+                    <div className="mt-auto flex min-h-8 flex-wrap items-center gap-2">
                       {links.length ? links.map((url, index) => (
                         <ActionButton key={url} asChild size="sm" variant="outline" icon={<FileText aria-hidden="true" className="size-3.5" />}>
                           <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Buka bukti${links.length > 1 ? ` ${index + 1}` : ""}: ${report.action}`}>

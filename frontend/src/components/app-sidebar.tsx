@@ -4,8 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   DashboardCircle,
-  BriefcaseIcon,
-  Inbox,
   Note,
   MessageSquareWarning,
   Certificate01,
@@ -17,10 +15,9 @@ import {
   ClipboardList,
   FileText,
   MonitorDot,
-		Users,
-		Settings2,
-		Building2,
-  FileSignature,
+  Users,
+  Settings2,
+  Building2,
   ClipboardPenLine,
   GitBranch,
   LogOut,
@@ -78,7 +75,6 @@ interface NavGroup {
 
 const iconMap: Record<string, React.ElementType> = {
   DashboardCircle,
-  Inbox,
   Note,
   MessageSquareWarning,
   Certificate01,
@@ -88,7 +84,6 @@ const iconMap: Record<string, React.ElementType> = {
   BookOpen,
   PieChart09,
   ClipboardList,
-  FileSignature,
   ClipboardPenLine,
   GitBranch,
   FileText,
@@ -148,21 +143,13 @@ const managementRiskNavigation: NavItem[] = (managementRiskGroup?.items ?? [])
     icon: iconMap[item.icon] ?? DashboardCircle,
   }));
 
-const approvalNavigation = managementRiskNavigation.filter(
-  (item) => item.href === "/inbox",
-);
-
-const operationalNavigation = managementRiskNavigation.filter(
-  (item) => item.href !== "/inbox",
-);
-
 const navigation: NavGroup[] = [
   {
-    items: [dashboardNavigation, agentNavigation, ...approvalNavigation],
+    items: [dashboardNavigation, agentNavigation],
   },
   {
     title: "OPERASIONAL",
-    items: operationalNavigation,
+    items: managementRiskNavigation,
   },
   ...mainMenuItems
     .filter((group) => group.title !== "MANAJEMEN RISIKO")
@@ -271,20 +258,13 @@ function isNavItemActive(pathname: string, hash: string, item: NavItem) {
 function NavLink({
   item,
   currentHash,
-  badgeOverride,
 }: {
   item: NavItem;
   currentHash: string;
-  badgeOverride?: number;
 }) {
   const pathname = usePathname();
   const isActive = isNavItemActive(pathname, currentHash, item);
-  const displayBadge =
-    badgeOverride !== undefined
-      ? badgeOverride
-      : item.badge
-        ? parseInt(item.badge)
-        : undefined;
+  const displayBadge = item.badge ? parseInt(item.badge) : undefined;
 
   return (
     <SidebarNavItem
@@ -339,11 +319,6 @@ export function useAppNavigation() {
       }))
       .filter((group) => (group.items?.length ?? 0) > 0);
 
-    if (user?.role === "unit" && baseNavigation[0]) {
-      const items = baseNavigation[0].items ?? [];
-      const dashboardIndex = items.findIndex((item) => item.href === "/overview");
-      items.splice(dashboardIndex + 1, 0, { label: "To-Do", href: "/work", icon: BriefcaseIcon });
-    }
     if (!aiFeaturesDisabled) {
       return baseNavigation;
     }
@@ -352,7 +327,7 @@ export function useAppNavigation() {
   }, [aiFeaturesDisabled, user?.role]);
 }
 
-export function AppSidebar({ inboxBadge = 0 }: { inboxBadge?: number }) {
+export function AppSidebar() {
   const { isMobile, state, toggleSidebar } = useSidebar();
   const { user, logout } = useAuth();
   const router = useRouter();
@@ -380,9 +355,6 @@ export function AppSidebar({ inboxBadge = 0 }: { inboxBadge?: number }) {
                   key={item.href}
                   item={item}
                   currentHash={currentHash}
-                  badgeOverride={
-                    item.href === "/inbox" ? inboxBadge : undefined
-                  }
                 />
               ))}
             </SidebarNavigationGroup>

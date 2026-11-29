@@ -1,7 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, ClipboardList } from "@/components/shared/icons";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CheckCircle2, ClipboardList } from "@/components/shared/icons";
 import { formatRiskScore } from "@/lib/risk";
 import { ActionButton } from "../actions/action-button";
 import { FormFrame, FormPanel } from "../layout/form-container";
@@ -11,14 +10,10 @@ export function RiskCreationContext({ saveMessage, revisionVersion }: {
   saveMessage: string;
 }) {
   return (
-    <Alert variant="info" role="note" aria-label="Status draf risiko" className="w-fit max-w-full rounded-lg px-2.5 py-2 text-xs leading-4 has-[>svg]:gap-x-2">
-      <AlertCircle aria-hidden="true" className="size-3.5" />
-      <AlertTitle>Status draf risiko</AlertTitle>
-      <AlertDescription className="flex flex-col gap-0.5 text-xs leading-4 [&_p:not(:last-child)]:mb-0">
-        <p>{revisionVersion ? `Anda sedang mengedit draf versi v${revisionVersion}. Profil aktif tetap berlaku sampai revisi difinalisasi.` : "Risiko akan berlaku setelah finalisasi."}</p>
-        <p role="status" aria-live="polite" className="empty:sr-only">{saveMessage}</p>
-      </AlertDescription>
-    </Alert>
+    <div role="note" aria-label="Status draf risiko" className="space-y-0.5 text-xs leading-4 text-tertiary-foreground">
+      <p>{revisionVersion ? `Anda sedang mengedit draf versi v${revisionVersion}. Profil aktif tetap berlaku sampai revisi difinalisasi.` : "Risiko akan berlaku setelah finalisasi."}</p>
+      <p role="status" aria-live="polite" className="empty:sr-only">{saveMessage}</p>
+    </div>
   );
 }
 
@@ -92,15 +87,27 @@ export function RiskFormReadiness<SectionId extends string>({ sections, onNaviga
   );
 }
 
-export function RiskFinalizationReview({ score, target, level, mitigationCount }: {
-  score: number; target: number; level: string; mitigationCount: number;
+export function RiskFinalizationReview({
+  score,
+  target,
+  level,
+  mitigationCount,
+  showMetrics = true,
+}: {
+  score: number;
+  target: number;
+  level: string;
+  mitigationCount: number;
+  showMetrics?: boolean;
 }) {
   return <div className="space-y-3 text-sm">
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-      <dt className="text-muted-foreground">Skor risiko</dt><dd>{formatRiskScore(score)} · {level}</dd>
-      <dt className="text-muted-foreground">Target residual</dt><dd>{formatRiskScore(target)}</dd>
-      <dt className="text-muted-foreground">Rencana penanganan</dt><dd>{mitigationCount}</dd>
-    </dl>
-    <p className="text-muted-foreground">Risiko menjadi profil resmi setelah finalisasi. Tugas laporan penanganan disiapkan sesuai rencana dan jadwal yang ditetapkan.</p>
+    {showMetrics ? (
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        <dt className="text-muted-foreground">Skor risiko</dt><dd>{formatRiskScore(score)} · {level}</dd>
+        <dt className="text-muted-foreground">Target residual</dt><dd>{formatRiskScore(target)}</dd>
+        <dt className="text-muted-foreground">Rencana penanganan</dt><dd>{mitigationCount}</dd>
+      </dl>
+    ) : null}
+    <p className="text-muted-foreground">Tugas laporan penanganan disiapkan sesuai rencana dan jadwal yang ditetapkan setelah finalisasi.</p>
   </div>;
 }

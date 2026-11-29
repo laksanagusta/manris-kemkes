@@ -41,7 +41,7 @@ export function RiskRevisionExample(){
        event.preventDefault();
        reviewTrigger.current?.focus();
      }}
-     riskCode="MR-2026-018"
+     riskCode="MR-0018"
      version={2}
      changes={revisionChanges}
      reason={reason}

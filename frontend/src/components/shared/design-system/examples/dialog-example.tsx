@@ -44,17 +44,17 @@ export function DialogExample() {
         <DialogTrigger asChild>
           <Button size="sm">Contoh hapus draf</Button>
         </DialogTrigger>
-        <DialogContent>
+        <DialogContent data-dialog-layout="compact-confirmation">
           <DialogHeader>
             <DialogTitle className="text-base">
               Hapus Draft Risiko?
             </DialogTitle>
             <DialogDescription>Periksa draf risiko yang akan dihapus.</DialogDescription>
           </DialogHeader>
-          <ConfirmationConsequences variant="plain">
+          <ConfirmationConsequences variant="plain" className="text-muted-foreground">
             Draf risiko beserta isinya akan dihapus permanen dan tidak dapat dipulihkan.
           </ConfirmationConsequences>
-          <div className="space-y-0.5 py-1 text-sm">
+          <div className="space-y-0.5 text-sm">
             <p className="font-medium">Contoh Item</p>
             <p className="text-xs text-muted-foreground">RISK-001</p>
           </div>

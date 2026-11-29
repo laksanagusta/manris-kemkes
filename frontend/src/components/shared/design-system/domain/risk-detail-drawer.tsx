@@ -24,7 +24,7 @@ export interface RiskDetailDrawerProps {
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-4 py-3">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-4">
       <PropertyLabel>{label}</PropertyLabel>
       <dd className="min-w-0 text-right text-sm font-medium text-foreground">
         {children}
@@ -99,14 +99,14 @@ export function RiskDetailDrawer({
 
           </section>
 
-          <section aria-labelledby="source-risk-properties" className="space-y-3">
+          <section aria-labelledby="source-risk-properties" className="space-y-2">
             <h2
               id="source-risk-properties"
               className="text-[13px] font-medium leading-4 text-secondary-foreground"
             >
               Properti sumber
             </h2>
-            <PropertyList>
+            <PropertyList compact className="mt-0 space-y-1">
               <DetailRow label="Status">
                 <Badge
                   variant="default"

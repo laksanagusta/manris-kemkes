@@ -18,20 +18,21 @@ func NewListRiskRegisterUseCase(riskRepo repository.RiskRepository) *ListRiskReg
 }
 
 type ListRiskRegisterInput struct {
-	View             string
-	OrgIDs           []uuid.UUID
-	Status           string
-	Lifecycle        string
-	Profile          string
-	Category         string
-	MonitoringStatus string
-	AssessmentCycle  string
-	CreatedAt        string
-	Query            string
-	Page             int
-	Limit            int
-	SortBy           string
-	SortOrder        string
+	AssignedApproverID uuid.UUID
+	View               string
+	OrgIDs             []uuid.UUID
+	Status             string
+	Lifecycle          string
+	Profile            string
+	Category           string
+	MonitoringStatus   string
+	AssessmentCycle    string
+	CreatedAt          string
+	Query              string
+	Page               int
+	Limit              int
+	SortBy             string
+	SortOrder          string
 }
 
 type ListRiskRegisterResult struct {
@@ -71,20 +72,21 @@ func (uc *ListRiskRegisterUseCase) Execute(ctx context.Context, input ListRiskRe
 	}
 
 	risks, total, err := uc.riskRepo.ListRegister(ctx, repository.RiskRegisterFilter{
-		View:             input.View,
-		OrgIDs:           input.OrgIDs,
-		Status:           input.Status,
-		Lifecycle:        input.Lifecycle,
-		Profile:          input.Profile,
-		Category:         input.Category,
-		AssessmentCycle:  input.AssessmentCycle,
-		MonitoringStatus: input.MonitoringStatus,
-		CreatedAt:        input.CreatedAt,
-		Query:            input.Query,
-		Page:             input.Page,
-		Limit:            input.Limit,
-		SortBy:           input.SortBy,
-		SortOrder:        input.SortOrder,
+		View:               input.View,
+		AssignedApproverID: input.AssignedApproverID,
+		OrgIDs:             input.OrgIDs,
+		Status:             input.Status,
+		Lifecycle:          input.Lifecycle,
+		Profile:            input.Profile,
+		Category:           input.Category,
+		AssessmentCycle:    input.AssessmentCycle,
+		MonitoringStatus:   input.MonitoringStatus,
+		CreatedAt:          input.CreatedAt,
+		Query:              input.Query,
+		Page:               input.Page,
+		Limit:              input.Limit,
+		SortBy:             input.SortBy,
+		SortOrder:          input.SortOrder,
 	})
 	if err != nil {
 		return nil, err

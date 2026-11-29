@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -61,7 +60,10 @@ func (r *incidentRepository) Create(ctx context.Context, incident *entity.Incide
 		return err
 	}
 
-	code := fmt.Sprintf("INC-%s", strings.ToUpper(strings.Split(incident.ID.String(), "-")[0]))
+	_, code, err := nextTransactionCode(ctx, tx, "risk_event_code_seq", "KR")
+	if err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, "UPDATE incidents SET code = $1 WHERE id = $2", code, incident.ID); err != nil {
 		return fmt.Errorf("assign incident code: %w", err)
 	}

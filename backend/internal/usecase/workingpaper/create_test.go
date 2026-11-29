@@ -154,7 +154,7 @@ func (r *fakeCreateWorkingPaperRepo) GetByID(context.Context, uuid.UUID) (*entit
 	return nil, nil
 }
 
-func (r *fakeCreateWorkingPaperRepo) List(context.Context, []uuid.UUID, string, string, string, string, int, int) ([]*entity.WorkingPaper, int, error) {
+func (r *fakeCreateWorkingPaperRepo) List(context.Context, repo.WorkingPaperListFilter) ([]*entity.WorkingPaper, int, error) {
 	return nil, 0, nil
 }
 
@@ -176,14 +176,6 @@ func (r *fakeCreateWorkingPaperRepo) GetSignatoriesByWorkingPaperID(context.Cont
 
 func (r *fakeCreateWorkingPaperRepo) UpdateSignatory(context.Context, *entity.WorkingPaperSignatory) error {
 	return nil
-}
-
-func (r *fakeCreateWorkingPaperRepo) GetPendingSigningByUserID(context.Context, uuid.UUID, []uuid.UUID) ([]*entity.WorkingPaper, error) {
-	return nil, nil
-}
-
-func (r *fakeCreateWorkingPaperRepo) CountPendingSigningByUserID(context.Context, uuid.UUID) (int, error) {
-	return 0, nil
 }
 
 func (r *fakeCreateWorkingPaperRepo) HasBlockingDocumentLink(context.Context, uuid.UUID) (bool, error) {
